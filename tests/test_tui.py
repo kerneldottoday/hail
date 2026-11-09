@@ -448,7 +448,7 @@ def test_your_own_messages_do_not_light_the_dot_and_stop_keeps_it(journal):
         await pilot.pause()
         return start, own, flag("t-a")
 
-    assert drive(app, steps) == ("", "", "● STOP")
+    assert drive(app, steps) == ("", "⟳", "● STOP")  # your ask waits on hermes (0.8), never unread
 
 
 def test_escape_closes_the_agents_view_and_focus_stays_visible(journal):

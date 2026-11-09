@@ -276,6 +276,7 @@ def cmd_tui(argv: list[str]) -> int:
         raise UsageError("usage: hail tui")
     if importlib.util.find_spec("textual") is None:
         raise HailError(TUI_MISSING)
+    from .cli import check  # the same probe as hail doctor: never sends a message, costs nothing
     from .tui import HailBoard
 
     app = make_app()
@@ -284,5 +285,5 @@ def cmd_tui(argv: list[str]) -> int:
         req = Request(message=message, agent=agent, thread=thread)
         return tasks.submit(app.store, req, app.hub.thread_for(thread), app.hub.sender_for(None)).id
 
-    HailBoard(app.store, app.config, submit).run()
+    HailBoard(app.store, app.config, submit, probe=check).run()
     return 0

@@ -6,13 +6,14 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .config import Config
+from .config import DEFAULT_TIMEOUT, Config
 from .envelope import USER
 from .jobs_inbox import clean
 from .runner import advice_enforced
 from .store import DAY, Message, Store
 
 AGENT_KINDS = frozenset({"reply", "error"})  # written by an agent: shown as untrusted
+PENDING_MARGIN = 60  # seconds past an agent's timeout before an unanswered ask stops counting as "in progress"
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class ThreadRow:
     agents: str  # who took part, besides you
     last_ts: float = 0.0  # epoch seconds of the last message (for the "Today" folder)
     from_others: int = 0  # messages written by agents or other senders (what can be unread)
+    waiting: bool = False  # an agent was asked here and has not answered yet
 
 
 @dataclass(frozen=True)
@@ -59,9 +61,37 @@ class AgentRow:
     daily_cap: int | None
 
 
-def thread_rows(store: Store, limit: int, keep: str | None = None) -> tuple[ThreadRow, ...]:
-    """The latest threads; ``keep`` (the open one) is added at the end if it is older than those."""
-    threads = store.threads(limit)
+@dataclass(frozen=True)
+class Pending:
+    agents: frozenset[str]  # agents working on an ask right now
+    threads: frozenset[str]  # threads waiting for one of them
+
+
+def pending(store: Store, config: Config, now: float) -> Pending:
+    """Asks still in progress: not answered, and younger than the agent's timeout plus a margin.
+
+    Read from the journal, so it covers asks from any terminal, the TUI, MCP or a background task.
+    A worker that died leaves its ask unanswered: it stops counting once its timeout has passed.
+    """
+    timeouts = {a.name: a.timeout for a in config.agents.values()}
+    longest = max((*timeouts.values(), DEFAULT_TIMEOUT))
+    live = tuple(
+        (thread, agent)
+        for thread, agent, ts in store.unanswered(now - longest - PENDING_MARGIN)
+        if ts >= now - timeouts.get(agent, DEFAULT_TIMEOUT) - PENDING_MARGIN
+    )
+    return Pending(frozenset(a for _, a in live), frozenset(t for t, _ in live))
+
+
+def thread_rows(
+    store: Store,
+    limit: int,
+    keep: str | None = None,
+    among: frozenset[str] | None = None,
+    waiting: frozenset[str] = frozenset(),
+) -> tuple[ThreadRow, ...]:
+    """The latest threads (only those ``among`` if given); ``keep`` (the open one) is added at the end if missing."""
+    threads = store.threads(limit, among=among)
     if keep and keep not in {t.thread for t in threads}:
         threads += store.threads(1, only=keep)
     people = store.participants(tuple(t.thread for t in threads))
@@ -74,6 +104,7 @@ def thread_rows(store: Store, limit: int, keep: str | None = None) -> tuple[Thre
             _people(people.get(t.thread, set())),
             float(t.last),
             t.from_others,
+            t.thread in waiting,
         )
         for t in threads
     )

@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS messages (
   sender TEXT NOT NULL, recipient TEXT NOT NULL, kind TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread);
+CREATE INDEX IF NOT EXISTS messages_ts ON messages(ts);
 CREATE TABLE IF NOT EXISTS threads (
   thread TEXT PRIMARY KEY, created REAL NOT NULL, title TEXT NOT NULL DEFAULT '',
   stopped INTEGER NOT NULL DEFAULT 0, topic_id INTEGER
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS inbox_seen (
 """
 MESSAGE_COLUMNS = "id, ts, thread, hop, sender, recipient, kind, mode, text"
 DAY = 86400
+MAX_MATCHES = 900  # threads kept by a search: under SQLite's oldest limit of 999 bound values
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,11 @@ def _daily_reason(db: sqlite3.Connection, recipient: str, now: float, daily: int
     if asked >= daily:
         return LaterReason(f"'{recipient}' reached its daily limit ({daily} calls in 24 h, max_calls_per_day)")
     return None
+
+
+def _escape_like(text: str) -> str:
+    """Make %, _ and the escape character itself literal in a LIKE pattern (ESCAPE '\\')."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def hail_home() -> Path:
@@ -238,17 +245,65 @@ class Store(TaskStore):
         row = self._one("SELECT COUNT(*) FROM messages WHERE kind = 'ask' AND ts >= ?", (since,))
         return int(row[0]) if row else 0
 
-    def threads(self, limit: int, only: str | None = None) -> tuple[ThreadSummary, ...]:
-        """Threads, most recently active first; ``only`` = that single thread."""
-        where, args = ("WHERE m.thread = ? ", (USER_SENDER, only, limit)) if only else ("", (USER_SENDER, limit))
+    def threads(
+        self,
+        limit: int,
+        only: str | None = None,
+        matching: str | None = None,
+        among: Collection[str] | None = None,
+    ) -> tuple[ThreadSummary, ...]:
+        """Threads, most recently active first; ``only`` = that single thread.
+
+        ``among``: only these threads. ``matching``: only threads whose id or one of whose messages contains
+        this text (ASCII case ignored; see ``matching_threads``).
+        """
+        if matching is not None:
+            among = self.matching_threads(matching)[0]
+        where = ""
+        args: tuple[str, ...] = ()
+        if only:
+            where, args = "WHERE m.thread = ? ", (only,)
+        elif among is not None:
+            if not among:
+                return ()
+            picked = tuple(among)[:MAX_MATCHES]
+            where, args = f"WHERE m.thread IN ({','.join('?' * len(picked))}) ", picked
         with self._db() as db:
             rows = db.execute(
                 "SELECT m.thread, MIN(m.ts), MAX(m.ts), COUNT(*), COALESCE(t.stopped, 0), "
                 "SUM(m.sender != ?) FROM messages m "
                 f"LEFT JOIN threads t ON t.thread = m.thread {where}GROUP BY m.thread ORDER BY MAX(m.id) DESC LIMIT ?",
-                args,
+                (USER_SENDER, *args, limit),
             ).fetchall()
         return tuple(ThreadSummary(r[0], r[1], r[2], r[3], bool(r[4]), int(r[5] or 0)) for r in rows)
+
+    def matching_threads(self, text: str, after: int = 0) -> tuple[frozenset[str], int]:
+        """Threads with a message newer than id ``after`` whose text (or thread id) contains ``text``.
+
+        Returns them (at most MAX_MATCHES, the most recent matches first) and the last message id looked at,
+        so a caller can search again later from there instead of reading the whole journal each time.
+        """
+        like = "%" + _escape_like(text) + "%"
+        with self._db() as db:
+            top = int(db.execute("SELECT COALESCE(MAX(id), 0) FROM messages").fetchone()[0])
+            rows = db.execute(
+                "SELECT thread FROM messages WHERE id > ? AND id <= ? "
+                "AND (text LIKE ? ESCAPE '\\' OR thread LIKE ? ESCAPE '\\') "
+                "GROUP BY thread ORDER BY MAX(id) DESC LIMIT ?",
+                (after, top, like, like, MAX_MATCHES),
+            ).fetchall()
+        return frozenset(str(r[0]) for r in rows), top
+
+    def unanswered(self, since: float) -> tuple[tuple[str, str, float], ...]:
+        """(thread, agent, time) of asks since ``since`` that the agent has not answered yet (reply or error)."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT a.thread, a.recipient, a.ts FROM messages a WHERE a.kind = 'ask' AND a.ts >= ? "
+                "AND NOT EXISTS (SELECT 1 FROM messages r WHERE r.thread = a.thread AND r.id > a.id "
+                "AND r.sender = a.recipient AND r.kind IN ('reply', 'error'))",
+                (since,),
+            ).fetchall()
+        return tuple((str(r[0]), str(r[1]), float(r[2])) for r in rows)
 
     # threads ----------------------------------------------------------------
 
