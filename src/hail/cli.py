@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from . import __version__, access, commands, guide, jobs_inbox, render
+from . import __version__, access, commands, export, guide, jobs_inbox, render
 from .config import Agent, ConfigError, config_path, load_agents, parse_agent
 from .errors import EXIT, HailError, UsageError
 from .presets import PRESETS
@@ -111,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         "jobs": jobs_inbox.cmd_jobs,
         "inbox": jobs_inbox.cmd_inbox,
         "prune": cmd_prune,
+        "export": export.cmd_export,
         "tui": commands.cmd_tui,
         "_task": commands.cmd_task,
     }
@@ -148,6 +149,7 @@ def usage() -> str:
         "                              ask several agents, then one synthesizes\n"
         "  hail log [-n N] [--grep X]  recent messages between agents\n"
         "  hail threads | thread <id>  list threads | show one thread\n"
+        "  hail export <thread> [--to <folder>]  the thread as Markdown (stdout, or <folder>/<thread>.md)\n"
         "  hail stop|resume <thread>   block or reopen a thread\n"
         "  hail telegram test|watch    check the Telegram channel | take commands from it\n"
         "  hail jobs [agent] [--all]   what agents have scheduled (UTC + local time)\n"

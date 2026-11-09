@@ -20,6 +20,7 @@ Long job: hail send <agent> --ref <your-id> --json "msg" -> {{"id", "thread", "s
           then hail status <id> --json. Retry with the same --ref: you get the same task, never a second one.
 Several:  hail council --json --agents a,b --synth c "question"
 Inspect:  hail list --json · hail doctor --json · hail log --json · hail threads --json · hail thread <id> --json
+          hail export <thread> prints a thread as Markdown (--to <folder> writes it: needs cli_access = all)
 
 Exit codes:
   {ok}   ok

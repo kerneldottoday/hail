@@ -15,7 +15,7 @@ from .envelope import USER, from_env
 from .errors import Refused
 
 LEVELS = ("all", "read", "none")
-READ_COMMANDS = frozenset({"list", "doctor", "log", "threads", "thread", "status", "jobs", "inbox"})
+READ_COMMANDS = frozenset({"list", "doctor", "log", "threads", "thread", "status", "jobs", "inbox", "export"})
 READ_TOOLS = frozenset({"hail_list", "hail_status", "hail_jobs", "hail_inbox", "hail_thread"})
 WRITE_INBOX = frozenset({"read", "clear"})  # reading an item marks it as read
 # mcp: each tool is checked on its own. _task: starts a task that was allowed when sent, at most once.
@@ -28,6 +28,8 @@ def command_name(argv: Sequence[str], known: frozenset[str]) -> str:
     if name == "inbox":  # options may come first (hail inbox --all clear): look at every word
         writes = [w for w in argv[1:] if w in WRITE_INBOX]
         return f"inbox {writes[0]}" if writes else name
+    if name == "export" and "--to" in argv[1:]:  # printing a thread reads; writing a file does not
+        return "export --to"
     return name
 
 
