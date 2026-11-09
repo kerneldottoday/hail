@@ -16,7 +16,7 @@ No copy-paste between chat windows. No new server, no open port, no runtime depe
 
 You run agents in different places: Hermes on a VPS, OpenClaw behind Telegram, Claude Code on your laptop. Getting them to talk usually means copying text between windows, or deploying a dashboard and opening an API to the internet.
 
-hail is the small missing piece: a thin, auditable bridge (about 4,000 lines of Python, standard library only; the optional keyboard screen adds Textual) that turns "ask that agent" into a single command or MCP tool call, for you and for your agents.
+hail is the small missing piece: a thin, auditable bridge (under 5,000 lines of Python, standard library only; the optional keyboard screen adds Textual) that turns "ask that agent" into a single command or MCP tool call, for you and for your agents.
 
 | | hail | Agent dashboards | Per-agent MCP bridges |
 |---|---|---|---|
@@ -27,16 +27,17 @@ hail is the small missing piece: a thin, auditable bridge (about 4,000 lines of 
 
 ### Related projects
 
-Checked on 3 November 2026. Each one solves a neighbouring problem; pick the one that matches yours.
+Checked on 9 November 2026. Each one solves a neighbouring problem; pick the one that matches yours.
 
 | Project | What it is | Other machines | Needs | Use it when |
 |---|---|---|---|---|
 | [A2A](https://github.com/a2aproject/A2A) | an open protocol, with SDKs, for agents that talk over HTTP (JSON-RPC) | yes, each agent is an HTTP service | a server per agent | you build agent services that must interoperate |
 | [PAL MCP server](https://github.com/BeehiveInnovations/pal-mcp-server) | an MCP server that gives your CLI agent other models (through their APIs) and `clink` to start other CLI agents as subagents | no, the CLIs run where it runs | model API keys | you want second opinions from many models inside one session (last commit December 2025) |
 | [Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail_rust) | mailboxes, threads and file reservations for coding agents that work on the same repository, with a TUI and a web UI | through its HTTP server | an HTTP MCP server (Linux, macOS) | several coding agents edit one codebase together |
+| [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`) | terminals that stay alive for coding agents: run, attach, take over, agents that start other agents; the [herdr](https://github.com/herdrdev/herdr) TUI and app sit on top | yes, over SSH | `hc` and its background core on every machine | you supervise long interactive agent sessions and want to step into their terminal |
 | [claude-code-mcp](https://github.com/steipete/claude-code-mcp) | Claude Code as a one-shot MCP server | no | Node | archived in 2026 |
 
-hail is the small option: agents you already run, on this machine or any machine you reach over SSH, from the shell, an MCP client or Telegram, with no server to deploy and nothing exposed beyond SSH.
+hail is the small option: agents you already run, on this machine or any machine you reach over SSH, from the shell, an MCP client or Telegram, with no server to deploy and nothing exposed beyond SSH. herdr keeps an agent's terminal running and lets you read its screen; hail sends a message and hands back the answer alone (`--json`, exit codes), which is what another agent needs. They work together: an agent in a herdr pane can consult the others through hail's MCP server.
 
 ## Install
 
@@ -176,6 +177,7 @@ hail jobs [agent] [--all]  what agents have scheduled (next run in UTC + local t
 hail inbox [agent] [--all] what agents delivered since you last looked
 hail inbox read <agent> <id> | clear [agent]
 hail prune --days N        delete journal entries older than N days
+hail export <thread> [--to <folder>]   the thread as Markdown (stdout, or <folder>/<thread>.md)
 hail tui                   threads, replies and agents on one keyboard screen (extra: tui)
 hail list                  configured agents (with skills and cost)
 hail help agents           manual for an AI agent: --json, exit codes, the agents configured here
@@ -294,13 +296,21 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 
 - three numbered panes: **[0] folders** (All, one per agent, Stopped, Today) filter **[1] the threads**, newest first, with who took part; **[2]** shows the open thread message by message, or the hail logo when none is open (agent text is shown as plain, untrusted text, never as markup);
 - a green `●` marks a thread that got agent messages since you last saw it (your own messages do not count);
+- `⟳` marks a thread waiting for an answer, and the agent working on it (asked from any terminal, MCP, Telegram or a background task, from the moment the ask is written to the journal; an ask with no answer stops counting once the agent's `timeout` has passed by a minute);
+- next to each agent, a dot says whether it is reachable: green yes, red no, `·` not checked yet. The check is the one `hail doctor` runs (is the program there, locally or over SSH; the agent is never sent a message), in the background once a minute, so a slow SSH never freezes the screen;
 - `h`/`l` or `0`/`1`/`2` change pane, `j`/`k` move, `enter` opens a thread and `esc` closes it;
+- `n` starts a new thread: in an agent's folder, type the message; anywhere else, type the agent's name first (`hermes is the scraper up?`). It goes as a background task and the new thread opens at once;
+- `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches) and [1] shows the matches, new ones included as they arrive; `esc` clears the search, an empty search shows everything again;
 - `r` (or `i`) replies to the agent asked last in the thread: the status bar switches from `NORMAL` to `INSERT`, and the reply goes as a background task, so the screen never waits;
-- `s` stops or resumes the thread, `a` shows the agents with their read-only mode and today's calls against `max_calls_per_day`, `g` refreshes (it also refreshes every 3 s), `q` quits.
+- `s` stops or resumes the thread, `a` shows the agents with their read-only mode, today's calls against `max_calls_per_day` and the reachability dot, `g` refreshes (it also refreshes every 3 s), `q` quits.
 
 The demo above runs on a made-up journal: `vhs docs/demo/tui.tape` records it again.
 
-It reads the journal and the agents file (once, at start: restart it after `hail add`) and nothing else: no account, no server, works over SSH on the VPS. An agent cannot run it under `cli_access = read`.
+It reads the journal and the agents file (once, at start: restart it after `hail add`), and checks that each agent's program is there; no account, no server, works over SSH on the VPS. An agent cannot run it under `cli_access = read`.
+
+## Export a thread
+
+`hail export <thread>` prints the thread as Markdown; `hail export <thread> --to <folder>` writes `<folder>/<thread>.md` instead (and replaces an earlier export of the same thread). Each message gets a heading with its time, who wrote to whom, its kind, hop and mode, then its text in a fenced block, so whatever an agent wrote stays text and never changes the structure of the file. Terminal escape codes are removed and lines end in LF on every system; on Linux and macOS the file is readable by you only, like the journal. Point `--to` at a notes folder, an Obsidian vault or a shared drive to keep a conversation. An agent under `cli_access = read` may print an export, not write one.
 
 ## Journal
 
