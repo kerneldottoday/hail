@@ -2,6 +2,17 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.8.0 - 2026-11-09
+
+### Added
+
+- Hail export <thread> [--to <folder>], Markdown with fenced messages
+- Tui n new thread, / search, reachability dots, in-progress marks
+
+### Documentation
+
+- Tui keys, export, herdr-core in related projects
+
 ## 0.7.0 - 2026-11-03
 
 ### Added
