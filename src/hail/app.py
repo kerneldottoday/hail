@@ -46,4 +46,4 @@ def _telegram(config: Config, store: Store, environ: Mapping[str, str]) -> Teleg
         return None
     if cfg is None:
         return None
-    return Telegram(cfg, store, agents=frozenset(config.agents))
+    return Telegram(cfg, store, agents=config.names())

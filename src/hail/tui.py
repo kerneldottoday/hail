@@ -466,7 +466,7 @@ class HailBoard(App[None]):
         self.action_reload()
 
     def _start_thread(self, text: str) -> None:
-        target = tui_state.new_target(text, self.folder, tuple(self.config.agents))
+        target = tui_state.new_target(text, self.folder, tuple(self.config.names()))
         if target is None:
             self._status(f"start with an agent's name, then the message (agents: {', '.join(self.config.agents)})")
             return

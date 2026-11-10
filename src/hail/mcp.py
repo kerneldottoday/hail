@@ -100,6 +100,7 @@ def _list(_args: dict) -> tuple[str, bool]:
     lines = [
         f"{a.name}: preset={a.preset} host={a.host or 'local'} cost={a.cost}"
         + (f" skills={','.join(a.skills)}" if a.skills else "")
+        + (f" aliases={','.join(a.aliases)}" if a.aliases else "")
         + f" - {a.description}"
         for a in agents.values()
     ]

@@ -157,6 +157,19 @@ footer = '^cost: \$[\d.]+ · balance: '   # matches "cost: $0.025 · balance: $4
 
 `footer` is a regular expression (TOML single quotes keep backslashes as they are), tried with `re.search` on the last lines of the reply only; blank lines in between are skipped and at most 5 lines are taken. Lines over 500 characters are never tried. A pattern that matches an empty line is refused; anchor it anyway, since a loose one (`balance`) would also take the last lines of an answer that happen to match. An answer that is nothing but its footer counts as no answer (exit 6, whatever the agent's own exit code). `hail council` shows each agent's footer on stderr.
 
+### Aliases
+
+Call an agent by the name you actually use. `hail piclaw "..."`, an MCP `hail_ask` with `"agent": "piclaw"`, Telegram `/ask piclaw ...` and `n` in `hail tui` all reach `pi5claw`:
+
+```toml
+[agents.pi5claw]
+preset = "openclaw"
+host = "pi5-agents"
+aliases = ["piclaw", "home"]   # up to 8; lowercase, digits, - or _
+```
+
+The journal, budgets (`max_calls_per_day`), `[policy]` rules and replies always use the real name, so an alias is never a way around a limit. An alias may not be a command, the agent's own name, another agent's name or another agent's alias. `hail list`, `hail help agents` and the MCP `hail_list` show them, so agents learn the names you use: tell your agent "ask piclaw..." and it knows who you mean.
+
 Every setting that is not a known key (`bin`, `agent_id`, `session`, `max_turns`...) fills the preset template, so presets stay easy to tweak.
 
 ## Commands

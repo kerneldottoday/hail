@@ -88,11 +88,11 @@ class Hub:
     def identify(self, explicit: str | None) -> tuple[str, bool]:
         """Who is calling, and whether hail can vouch for it (environment) rather than take its word."""
         if self.caller.name != USER:
-            return self.caller.name, True
+            return self.config.resolve(self.caller.name), True
         if explicit and explicit != USER:
             if not envelope.AGENT_RE.match(explicit):
                 raise UsageError(f"invalid sender name '{explicit}'")
-            return explicit, False
+            return self.config.resolve(explicit), False
         return (USER, True) if self.trust_user else (ANONYMOUS, False)
 
     def sender_for(self, explicit: str | None) -> str:
@@ -139,7 +139,7 @@ class Hub:
         mode: str | None = None,
     ) -> CouncilResult:
         """Ask the same question to several agents in parallel, then optionally have one synthesize."""
-        unique = tuple(dict.fromkeys(names))
+        unique = tuple(dict.fromkeys(self.config.resolve(n) for n in names))  # an alias is the same agent
         if not MIN_COUNCIL <= len(unique) <= MAX_COUNCIL:
             raise UsageError(f"a council needs two to {MAX_COUNCIL} different agents")
         sender = self.sender_for(None)
@@ -180,9 +180,10 @@ class Hub:
     def _target(self, req: Request, sender: str, mode: str) -> Agent:
         if req.agent:
             agents = self.config.agents
-            if req.agent not in agents:
+            name = self.config.resolve(req.agent)
+            if name not in agents:
                 raise NotFound(f"unknown agent '{req.agent}' (configured: {', '.join(agents) or 'none'})")
-            return agents[req.agent]
+            return agents[name]
         if req.skill:
             return self.route(req.skill, sender, mode)
         raise UsageError("name an agent or a skill")
@@ -203,7 +204,7 @@ class Hub:
         if sender == USER:
             return 0
         depth = self.store.depth_of(thread, sender)
-        if self.caller.name == sender:
+        if self.config.resolve(self.caller.name) == sender:
             return max(self.caller.hop, depth)  # a new thread id does not reset the chain
         return depth
 

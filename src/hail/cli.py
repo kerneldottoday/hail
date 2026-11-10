@@ -34,6 +34,7 @@ TEMPLATE = """\
 # bin = "~/.local/bin/hermes"
 # timeout = 120
 # footer = '^cost: '           # its own status line under each answer: shown to you, kept from other agents
+# aliases = ["my-agent"]       # other names you call it by (hail my-agent "...")
 
 # [agents.openclaw]
 # preset = "openclaw"
@@ -194,8 +195,12 @@ def cmd_list(argv: list[str]) -> int:
         where = agent.host or "local"
         card = f" [{', '.join(agent.skills)} · {agent.cost}]" if agent.skills else ""
         loose = "" if advice_enforced(agent) else "  (advice by prompt only)"
-        print(f"{agent.name:<16} {agent.preset:<9} {where:<16} {agent.description}{card}{loose}")
+        print(f"{agent.name:<16} {agent.preset:<9} {where:<16} {agent.description}{card}{loose}{_aka(agent)}")
     return 0
+
+
+def _aka(agent: Agent) -> str:
+    return f"  aka {', '.join(agent.aliases)}" if agent.aliases else ""
 
 
 def cmd_init(_argv: list[str]) -> int:

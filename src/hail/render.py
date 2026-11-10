@@ -45,6 +45,7 @@ def agent_row(agent: Agent) -> dict[str, Any]:
             "advice_enforced": advice_enforced(agent),
             "forced_command": agent.forced_command,
             "max_calls_per_day": agent.max_calls_per_day,
+            "aliases": list(agent.aliases),
         }
     )
 

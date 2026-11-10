@@ -58,10 +58,11 @@ def parse_options(argv: list[str]) -> Options:
 
 
 def feed_agents(name: str | None = None) -> list[Agent]:
-    agents = load_config().agents
+    config = load_config()
+    agents = config.agents
     if name is None:
         return [a for a in agents.values() if feeds.has_feed(a)]
-    agent = agents.get(name)
+    agent = agents.get(config.resolve(name))
     if agent is None or not feeds.has_feed(agent):
         raise NotFound(f"'{name}' has no feed (built in for hermes; others: set feed_command)")
     return [agent]

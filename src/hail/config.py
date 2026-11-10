@@ -65,9 +65,12 @@ KNOWN_KEYS = frozenset(
         "forced_command",
         "max_calls_per_day",
         "footer",
+        "aliases",
     }
 )
 MAX_FOOTER_PATTERN = 300
+MAX_ALIASES = 8
+NOT_ALIASES = frozenset({"user", "human", "unknown-agent"})  # names hail itself gives to senders
 COSTS = ("low", "medium", "high")
 ADVICE_KEYS = ("advice_command", "advice_agent_id", "advice_toolsets")  # read-only variants
 JOURNAL_KEYS = frozenset({"retention_days"})
@@ -94,6 +97,7 @@ class Agent:
     forced_command: bool = False  # the server pins the command (authorized_keys command=): send the message only
     max_calls_per_day: int | None = None  # asks to this agent in any rolling 24 h, all callers together
     footer: str | None = None  # regex: the agent's own trailing status line, shown to you, kept from agents
+    aliases: tuple[str, ...] = ()  # other names you call it by ("piclaw"); hail always records the real name
 
     @property
     def is_remote(self) -> bool:
@@ -114,6 +118,20 @@ class Config:
     telegram: Mapping[str, Any] | None
     retention_days: int | None = None  # [journal]: prune older messages automatically
 
+    def resolve(self, name: str) -> str:
+        """The configured name behind ``name`` (an alias, any case), or ``name`` unchanged when unknown."""
+        wanted = name.strip().lower()
+        if wanted in self.agents:
+            return wanted
+        for agent in self.agents.values():
+            if wanted in agent.aliases:
+                return agent.name
+        return name
+
+    def names(self) -> frozenset[str]:
+        """Every name an agent answers to: configured names and their aliases."""
+        return frozenset(self.agents).union(*(a.aliases for a in self.agents.values()))
+
 
 def load_agents(path: Path | None = None) -> dict[str, Agent]:
     return dict(load_config(path).agents)
@@ -133,12 +151,37 @@ def load_config(path: Path | None = None) -> Config:
     if telegram is not None and not isinstance(telegram, dict):
         raise ConfigError(f"{path}: [telegram] must be a table")
     agents = {name: parse_agent(name, raw) for name, raw in table.items()}
+    _check_aliases(path, agents)
+    _check_policy_names(path, policy, agents)
     return Config(
         agents=MappingProxyType(agents),
         policy=policy,
         telegram=telegram,
         retention_days=_retention(path, data.get("journal")),
     )
+
+
+def _check_aliases(path: Path, agents: Mapping[str, Agent]) -> None:
+    """An alias must point to one agent only, and never shadow another agent's name."""
+    owner: dict[str, str] = {}
+    for agent in agents.values():
+        for alias in agent.aliases:
+            if alias in agents:
+                raise ConfigError(f"{path}: agent '{agent.name}': alias '{alias}' is the name of another agent")
+            if alias in owner:
+                raise ConfigError(f"{path}: alias '{alias}' is used by both '{owner[alias]}' and '{agent.name}'")
+            owner[alias] = agent.name
+
+
+def _check_policy_names(path: Path, policy: Policy, agents: Mapping[str, Agent]) -> None:
+    """[policy] rules name agents by their real name: a rule keyed by an alias would silently never apply."""
+    owner = {alias: a.name for a in agents.values() for alias in a.aliases}
+    for table, rules in (("talk", policy.talk), ("act", policy.act)):
+        for name in {*rules, *(t for targets in rules.values() for t in targets)}:
+            if name in owner:
+                raise ConfigError(
+                    f"{path}: [policy.{table}] uses the alias '{name}': write the real name '{owner[name]}'"
+                )
 
 
 def _retention(path: Path, raw: Any) -> int | None:
@@ -207,7 +250,21 @@ def parse_agent(name: str, raw: Any) -> Agent:
         forced_command=_forced(name, raw, host),
         max_calls_per_day=_positive_int(name, raw, "max_calls_per_day", 0) if "max_calls_per_day" in raw else None,
         footer=_footer(name, raw["footer"]) if "footer" in raw else None,
+        aliases=_aliases(name, raw.get("aliases", [])),
     )
+
+
+def _aliases(name: str, value: Any) -> tuple[str, ...]:
+    """Other names for the agent: same rules as agent names, at most a few, never a command or its own name."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value) or len(value) > MAX_ALIASES:
+        raise ConfigError(f"agent '{name}': 'aliases' must be a list of at most {MAX_ALIASES} names")
+    found = tuple(dict.fromkeys(v.strip().lower() for v in value))
+    for alias in found:
+        if not NAME_RE.match(alias) or alias in RESERVED_NAMES | NOT_ALIASES or alias == name:
+            raise ConfigError(
+                f"agent '{name}': invalid alias '{alias}' (lowercase, digits, - or _; not a command or its own name)"
+            )
+    return found
 
 
 def _footer(name: str, value: Any) -> str:

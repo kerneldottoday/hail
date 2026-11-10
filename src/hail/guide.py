@@ -67,5 +67,6 @@ def _agents() -> str:
         skills = f" skills: {', '.join(a.skills)} ({a.cost})" if a.skills else ""
         advice = "" if advice_enforced(a) else " [advice by prompt only]"
         where = a.host or "local"
-        lines.append(f"  {a.name} - {a.preset} @ {where}{skills}{advice} {a.description}".rstrip())
+        aka = f" (aka {', '.join(a.aliases)})" if a.aliases else ""
+        lines.append(f"  {a.name}{aka} - {a.preset} @ {where}{skills}{advice} {a.description}".rstrip())
     return "\n".join(lines)
