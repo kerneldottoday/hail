@@ -2,6 +2,18 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.8.2 - 2026-12-07
+
+### Fixed
+
+- Long background tasks, and 'uncertain' when no answer came back
+
+## 0.8.1 - 2026-11-10
+
+### Added
+
+- Agent aliases (call pi5claw as piclaw)
+
 ## 0.8.0 - 2026-11-09
 
 ### Added
