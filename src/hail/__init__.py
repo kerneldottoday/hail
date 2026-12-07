@@ -1,3 +1,3 @@
 """hail - talk to your AI agents (Hermes, OpenClaw, Claude Code, anything) from anywhere."""
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"

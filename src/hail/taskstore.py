@@ -19,7 +19,7 @@ ACTIVE = "('submitted', 'working')"
 @dataclass(frozen=True)
 class Task:
     id: str
-    status: str  # submitted | working | completed | failed
+    status: str  # submitted | working | completed | failed | uncertain (no answer came back)
     request: dict[str, Any]
     result: str
     error: str
@@ -56,12 +56,22 @@ class TaskStore:
         row = self._one(f"SELECT COUNT(*) FROM tasks WHERE status IN {ACTIVE}", ())
         return int(row[0]) if row else 0
 
+    def active_threads(self) -> frozenset[str]:
+        """Threads with a background task that has not ended."""
+        with self._db() as db:
+            rows = db.execute(f"SELECT request FROM tasks WHERE status IN {ACTIVE}").fetchall()
+        return frozenset(str(json.loads(r[0]).get("thread")) for r in rows)
+
     def reap_stale(self, max_age: float) -> int:
-        """Fail tasks not updated for ``max_age`` seconds: their worker died (reboot, kill)."""
+        """End tasks not updated for ``max_age`` seconds: their worker died (reboot, kill).
+
+        One that was working may have reached the agent: uncertain, so its ref does not run it again.
+        """
         now = time.time()
         with self._db() as db:
             cur = db.execute(
-                f"UPDATE tasks SET status = 'failed', error = ?, updated = ? WHERE status IN {ACTIVE} AND updated < ?",
+                f"UPDATE tasks SET status = CASE status WHEN 'working' THEN 'uncertain' ELSE 'failed' END, "
+                f"error = ?, updated = ? WHERE status IN {ACTIVE} AND updated < ?",
                 ("stale: the background worker stopped without reporting", now, now - max_age),
             )
             return cur.rowcount

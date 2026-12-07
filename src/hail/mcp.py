@@ -165,7 +165,7 @@ def _status(args: dict) -> tuple[str, bool]:
     task = tasks.status(make_app(trust_user=False).store, task_id)
     if task is None:
         raise HailError(f"unknown task '{task_id}'")
-    return (tasks.describe(task), task.status != "failed")
+    return (tasks.describe(task), task.status not in ("failed", "uncertain"))
 
 
 def _council(args: dict) -> tuple[str, bool]:

@@ -11,12 +11,12 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import envelope
 from .config import COSTS, Agent, Config
 from .envelope import USER, Context, Event
-from .errors import HailError, NotFound, Refused, Throttled, UsageError
+from .errors import HailError, NotFound, Refused, Throttled, Uncertain, UsageError
 from .runner import advice_enforced, ask
 from .store import Store
 
@@ -45,6 +45,7 @@ class Request:
     mode: str | None = None
     sender: str | None = None  # honoured only when hail is not running inside an agent
     hop: int | None = None  # the caller's own hop from its [hail] header; can only raise the depth
+    background: bool = False  # run by a background worker: the agent gets its task_timeout
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,8 @@ class Hub:
             verified = self.store.depth_of(thread, sender) > 0  # it was really asked something here
         mode = req.mode or ("action" if sender == USER else "advice")
         agent = self._target(req, sender, mode)
+        if req.background:
+            agent = replace(agent, timeout=agent.task_timeout)
         base = max(self._base_hop(thread, sender), _declared_hop(req.hop) if sender != USER else 0)
         ctx = Context(thread, base + 1, sender, agent.name, mode, self.config.policy.max_hops)
         self._guard(ctx, verified, req.message.strip())
@@ -124,7 +127,7 @@ class Hub:
         try:
             reply = ask(agent, text, env=envelope.callee_env(ctx), mode=mode, drop_env=self.secret_env)
         except HailError as exc:
-            self._log(ctx, "error", str(exc), reverse=True)
+            self._log(ctx, "uncertain" if isinstance(exc, Uncertain) else "error", str(exc), reverse=True)
             raise
         self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
         footer = reply.footer if sender == USER else ""  # an agent's costs and balance stay with you

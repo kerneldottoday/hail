@@ -20,7 +20,7 @@ from .store import default_store
 
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
-INT_KEYS = frozenset({"timeout", "max_chars"})
+INT_KEYS = frozenset({"timeout", "task_timeout", "max_chars"})
 FLAG_KEYS = frozenset({"preset", "host", "command"})
 
 TEMPLATE = """\
@@ -32,7 +32,8 @@ TEMPLATE = """\
 # preset = "hermes"
 # host = "my-vps"
 # bin = "~/.local/bin/hermes"
-# timeout = 120
+# timeout = 120                # seconds someone waits for an answer
+# task_timeout = 1800          # seconds a background task (hail send) may take
 # footer = '^cost: '           # its own status line under each answer: shown to you, kept from other agents
 # aliases = ["my-agent"]       # other names you call it by (hail my-agent "...")
 

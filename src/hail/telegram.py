@@ -32,7 +32,7 @@ from .tasks import submit as submit_task
 API = "https://api.telegram.org/bot{token}/{method}"
 LIMIT = 4096
 KNOWN_KEYS = frozenset({"chat_id", "token_env", "token_file", "topics", "allowed_users"})
-ICONS = {"ask": "❓", "reply": "💬", "error": "⚠️", "refused": "⛔", "council": "🏛️"}
+ICONS = {"ask": "❓", "reply": "💬", "error": "⚠️", "uncertain": "❔", "refused": "⛔", "council": "🏛️"}
 HELP = "Commands: /ask <agent> <message>, /threads. Inside a thread topic: /stop, /resume, or write a note."
 
 Api = Callable[[str, dict[str, Any]], Any]

@@ -9,7 +9,7 @@ from hail import cli
 from hail.config import ConfigError, load_config, parse_agent
 from hail.envelope import USER
 from hail.hub import Hub, Refused, Request
-from hail.runner import ask, build
+from hail.runner import SSH_OPTIONS, ask, build
 from hail.store import Store
 
 
@@ -38,7 +38,7 @@ def test_server_error_json_reaches_the_caller(fake_run):
 def test_forced_command_sends_only_the_message():
     agent = parse_agent("pi", {"preset": "openclaw", "host": "pi-advice", "forced_command": True})
     inv = build(agent, "hello")
-    assert inv.argv == ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", "pi-advice", "true")
+    assert inv.argv == ("ssh", *SSH_OPTIONS, "--", "pi-advice", "true")
     assert inv.stdin == "hello"
 
 

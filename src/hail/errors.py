@@ -53,6 +53,10 @@ class Temporary(HailError):
     exit_code = EXIT["temporary"]
 
 
+class Uncertain(Temporary):
+    """No answer came back, but the agent did start: it may have done all, part or none of the work."""
+
+
 class Reason(str):
     """Why a budget refused a call; ``temporary`` tells whether waiting will help."""
 

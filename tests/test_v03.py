@@ -26,7 +26,7 @@ def _age(store: Store, table: str, column: str, seconds: float) -> None:
 # --- stale background tasks ----------------------------------------------------
 
 
-def test_reap_stale_marks_old_working_tasks_failed(store):
+def test_reap_stale_marks_old_working_tasks_uncertain(store):
     store.create_task("k-old", {"agent": "a"})
     store.update_task("k-old", "working")
     store.create_task("k-new", {"agent": "a"})
@@ -34,7 +34,7 @@ def test_reap_stale_marks_old_working_tasks_failed(store):
     store.update_task("k-new", "working")
     assert store.reap_stale(3600) == 1
     old = store.get_task("k-old")
-    assert old.status == "failed" and "stale" in old.error
+    assert old.status == "uncertain" and "stale" in old.error
     assert store.get_task("k-new").status == "working"
     assert store.count_active_tasks() == 1
 
@@ -200,7 +200,7 @@ def test_status_reaps_stale_tasks(store, monkeypatch):
     store.create_task("k-dead", {"agent": "a"})
     store.update_task("k-dead", "working")
     _age(store, "tasks", "updated", tasks.STALE_AFTER + 60)
-    assert tasks.status(store, "k-dead").status == "failed"
+    assert tasks.status(store, "k-dead").status == "uncertain"
     assert tasks.status(store, "k-nope") is None
 
 

@@ -57,7 +57,7 @@ class Event:
     hop: int
     sender: str
     recipient: str
-    kind: str  # ask | reply | error | refused | council
+    kind: str  # ask | reply | error | uncertain | refused | council
     mode: str
     text: str
     max_hops: int = DEFAULT_MAX_HOPS

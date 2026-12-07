@@ -89,7 +89,9 @@ Agents live in `~/.config/hail/agents.toml` (override with `HAIL_CONFIG`). `hail
 preset = "hermes"
 host = "my-vps"              # an alias from ~/.ssh/config; omit for a local agent
 bin = "~/.local/bin/hermes"  # optional, if not on the remote PATH
-timeout = 120
+timeout = 120                # seconds someone waits for an answer (default 180)
+task_timeout = 1800          # seconds a background task (hail send) may take (default 1800, at most 5 h)
+# max_turns = 40             # hermes preset: tool-calling turns per request (default 8, short for a web search)
 
 [agents.openclaw]
 preset = "openclaw"
@@ -215,9 +217,9 @@ hail mcp                   MCP server over stdio
 | 7 | refused by a guard rail (policy, hops, thread budget, stopped thread) | do not retry |
 | 75 | temporary: timeout, SSH unreachable, rate limit, daily cap | retry later, not in a loop |
 
-`hail send --ref R` (MCP: `ref`) makes retries safe: sending the same request with the same ref returns the task it already started (`"reused": true`) instead of starting a second one. A ref used for a different request exits 2. Once that task has failed, the same ref starts a new attempt of the same request. Refs are shared by all callers and freed when `prune` deletes their task. A background task runs at most once, even if its worker is started twice.
+`hail send --ref R` (MCP: `ref`) makes retries safe: sending the same request with the same ref returns the task it already started (`"reused": true`) instead of starting a second one. A ref used for a different request exits 2. Once that task has failed, the same ref starts a new attempt of the same request; an `uncertain` task is not started again (look at what was done, then use a new ref). Refs are shared by all callers and freed when `prune` deletes their task. A background task runs at most once, even if its worker is started twice.
 
-When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, and ssh reports a refused, unreachable or unresolved host), hail retries once after 2 s. A connection dropped after login is not retried, since the agent may already be running. A timeout (75) does not mean nothing happened. `hail status` exits 4 for any failed task (its `error` field says why); `doctor`, `jobs` and `inbox` exit 1 when some agents failed and still print the others.
+When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, and ssh reports a refused, unreachable or unresolved host), hail retries once after 2 s. A connection dropped after login is not retried, since the agent may already be running. A timeout, or a connection lost while the agent was working, does not mean nothing happened: it exits 75 and is recorded as `uncertain`, not `error`. `hail status` exits 4 for any failed task (its `error` field says why) and 75 for an uncertain one; `doctor`, `jobs` and `inbox` exit 1 when some agents failed and still print the others.
 
 MCP tools: `hail_list`, `hail_ask`, `hail_send`, `hail_status`, `hail_council`, `hail_thread`, `hail_jobs`, `hail_inbox`, `hail_inbox_read`.
 
@@ -249,7 +251,7 @@ Now `hail hermes "migrate the backups"` can turn into Hermes calling `hail_ask(a
 - **Continuity.** Asking the same agent again in a thread sends it the earlier exchanges, so nobody re-explains.
 - **Skills.** Give agents `skills = [...]` and `cost = "low|medium|high"`; `hail_ask(skill="code-review")` picks the cheapest available one that is not the caller.
 - **Councils.** `hail_council` asks 2 to 6 agents in parallel and can have one write a synthesis.
-- **Background tasks.** `hail_send` returns a task id at once; `hail_status` gives the result later.
+- **Background tasks.** `hail_send` returns a task id at once; `hail_status` gives the result later. Tasks have their own, longer limit (`task_timeout`).
 - **Journal.** Every ask, reply, error, refusal and human note goes to `~/.hail/hail.db` (SQLite). Read it with `hail log`, `hail threads`, `hail thread <id>` or the `hail_thread` tool.
 
 ```toml
@@ -309,7 +311,7 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 
 - three numbered panes: **[0] folders** (All, one per agent, Stopped, Today) filter **[1] the threads**, newest first, with who took part; **[2]** shows the open thread message by message, or the hail logo when none is open (agent text is shown as plain, untrusted text, never as markup);
 - a green `●` marks a thread that got agent messages since you last saw it (your own messages do not count);
-- `⟳` marks a thread waiting for an answer, and the agent working on it (asked from any terminal, MCP, Telegram or a background task, from the moment the ask is written to the journal; an ask with no answer stops counting once the agent's `timeout` has passed by a minute);
+- `⟳` marks a thread waiting for an answer, and the agent working on it (asked from any terminal, MCP, Telegram or a background task, from the moment the ask is written to the journal; an ask with no answer stops counting once the agent's `timeout`, or `task_timeout` for a background task, has passed by a minute);
 - next to each agent, a dot says whether it is reachable: green yes, red no, `·` not checked yet. The check is the one `hail doctor` runs (is the program there, locally or over SSH; the agent is never sent a message), in the background once a minute, so a slow SSH never freezes the screen;
 - `h`/`l` or `0`/`1`/`2` change pane, `j`/`k` move, `enter` opens a thread and `esc` closes it;
 - `n` starts a new thread: in an agent's folder, type the message; anywhere else, type the agent's name first (`hermes is the scraper up?`). It goes as a background task and the new thread opens at once;
@@ -327,14 +329,14 @@ It reads the journal and the agents file (once, at start: restart it after `hail
 
 ## Journal
 
-Every ask, reply, error and refusal goes to `~/.hail/hail.db` (SQLite, WAL mode), with API keys, tokens and passwords masked before they are written. To keep it small, either run `hail prune --days 30` from time to time or let hail do it once a day:
+Every ask, reply, error, uncertain outcome and refusal goes to `~/.hail/hail.db` (SQLite, WAL mode), with API keys, tokens and passwords masked before they are written. To keep it small, either run `hail prune --days 30` from time to time or let hail do it once a day:
 
 ```toml
 [journal]
 retention_days = 90
 ```
 
-Pruning deletes old messages, empty threads and finished background tasks; a task that is still running is never touched. A background task whose worker died (reboot, kill) is marked `failed` after six hours instead of blocking new ones.
+Pruning deletes old messages, empty threads and finished background tasks; a task that is still running is never touched. A background task whose worker died (reboot, kill) is marked `uncertain` (`failed` if it never started) after six hours instead of blocking new ones.
 
 ## How it works
 
@@ -342,7 +344,7 @@ For a remote agent, hail runs `ssh -o BatchMode=yes <host> sh -c '<script>'` and
 
 The remote host needs a POSIX `sh` (any Linux or macOS server). On Windows, an agent installed as a `.cmd`/`.bat` shim (npm) cannot safely take the message as an argument, so hail refuses it; use the `claude` preset (stdin), a `command` agent, or run the agent over SSH/WSL.
 
-On the server the agent runs under `timeout` (coreutils) with the same limit, so a call that times out does not leave the agent working on its own after hail gave up. Calls are synchronous with a per-agent timeout (default 180 s) and a size cap (default 8000 characters, header and history included). Use `hail send` / `hail_send` for longer requests.
+On the server the agent runs under `timeout` (coreutils) with the same limit, so a call that times out does not leave the agent working on its own after hail gave up. Calls are synchronous with a per-agent timeout (default 180 s) and a size cap (default 8000 characters, header and history included). Use `hail send` / `hail_send` for longer requests: a background task gets `task_timeout` instead (default 30 minutes), on both sides.
 
 ## Safety
 

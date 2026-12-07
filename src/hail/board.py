@@ -6,13 +6,13 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .config import DEFAULT_TIMEOUT, Config
+from .config import DEFAULT_TIMEOUT, Agent, Config
 from .envelope import USER
 from .jobs_inbox import clean
 from .runner import advice_enforced
 from .store import DAY, Message, Store
 
-AGENT_KINDS = frozenset({"reply", "error"})  # written by an agent: shown as untrusted
+AGENT_KINDS = frozenset({"reply", "error", "uncertain"})  # written by an agent: shown as untrusted
 PENDING_MARGIN = 60  # seconds past an agent's timeout before an unanswered ask stops counting as "in progress"
 
 
@@ -68,19 +68,27 @@ class Pending:
 
 
 def pending(store: Store, config: Config, now: float) -> Pending:
-    """Asks still in progress: not answered, and younger than the agent's timeout plus a margin.
+    """Asks still in progress: not answered, and younger than the agent's limit plus a margin.
 
     Read from the journal, so it covers asks from any terminal, the TUI, MCP or a background task.
-    A worker that died leaves its ask unanswered: it stops counting once its timeout has passed.
+    The limit is task_timeout in a thread with a background task running, timeout otherwise.
+    A worker that died leaves its ask unanswered: it stops counting once that limit has passed.
     """
-    timeouts = {a.name: a.timeout for a in config.agents.values()}
-    longest = max((*timeouts.values(), DEFAULT_TIMEOUT))
+    longest = max((*(a.task_timeout for a in config.agents.values()), DEFAULT_TIMEOUT))
+    asks = store.unanswered(now - longest - PENDING_MARGIN)
+    background = store.active_threads() if asks else frozenset()
     live = tuple(
         (thread, agent)
-        for thread, agent, ts in store.unanswered(now - longest - PENDING_MARGIN)
-        if ts >= now - timeouts.get(agent, DEFAULT_TIMEOUT) - PENDING_MARGIN
+        for thread, agent, ts in asks
+        if ts >= now - _limit(config.agents.get(agent), thread in background) - PENDING_MARGIN
     )
     return Pending(frozenset(a for _, a in live), frozenset(t for t, _ in live))
+
+
+def _limit(agent: Agent | None, background: bool) -> int:
+    if agent is None:
+        return DEFAULT_TIMEOUT
+    return agent.task_timeout if background else agent.timeout
 
 
 def thread_rows(

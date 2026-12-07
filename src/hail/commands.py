@@ -111,7 +111,7 @@ def cmd_status(argv: list[str]) -> int:
         print(render.dumps(render.task_row(task)))
     else:
         print(tasks.describe(task))
-    return 0 if task.status != "failed" else EXIT["agent_error"]
+    return {"failed": EXIT["agent_error"], "uncertain": EXIT["temporary"]}.get(task.status, 0)
 
 
 def cmd_task(argv: list[str]) -> int:

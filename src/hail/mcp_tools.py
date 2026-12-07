@@ -67,7 +67,8 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hail_status",
-        "description": "State (submitted, working, completed, failed) and result of a hail_send task.",
+        "description": "State (submitted, working, completed, failed, uncertain) and result of a hail_send task. "
+        "uncertain: no answer came back, part of the work may be done; check before sending it again.",
         "inputSchema": _schema({"task": {"type": "string", "description": "Task id from hail_send"}}, ["task"]),
     },
     {

@@ -13,10 +13,10 @@ import secrets
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Protocol
 
-from .errors import AgentUnusable, NotFound, Temporary, UsageError
+from .errors import AgentUnusable, NotFound, Temporary, Uncertain, UsageError
 from .hub import Outcome, Request
 from .store import Store, Task
 
@@ -49,7 +49,9 @@ def submit(store: Store, req: Request, thread: str, sender: str, ref: str | None
     if store.count_active_tasks() >= MAX_ACTIVE:
         raise Temporary(f"too many background tasks ({MAX_ACTIVE} running): wait for one to finish")
     new_id = "k-" + secrets.token_hex(4)
-    task_id = store.create_task(new_id, {**asdict(req), "thread": thread, "sender": sender}, ref=ref, digest=digest)
+    fields = {**asdict(req), "thread": thread, "sender": sender}
+    del fields["background"]  # set by the worker; hail 0.8.1 would refuse a stored request that has it
+    task_id = store.create_task(new_id, fields, ref=ref, digest=digest)
     if task_id != new_id:  # another send with the same ref won the race
         return _again(store, task_id, ref)
     try:
@@ -73,7 +75,7 @@ def _digest(req: Request, sender: str) -> str:
 
 
 def status(store: Store, task_id: str) -> Task | None:
-    """A task as ``hail status`` shows it, after failing the ones whose worker died."""
+    """A task as ``hail status`` shows it, after ending the ones whose worker died."""
     store.reap_stale(STALE_AFTER)
     return store.get_task(task_id)
 
@@ -103,12 +105,15 @@ def run(hub: Consults, store: Store, task_id: str) -> None:
     if not store.claim_task(task_id):
         return  # already started or finished: a task runs once, however often its worker is called
     try:
-        req = Request(**task.request)
+        req = replace(Request(**task.request), background=True)
     except TypeError as exc:
         store.update_task(task_id, "failed", error=f"invalid task request: {exc}")
         return
     try:
         outcome = hub.consult(req)
+    except Uncertain as exc:  # not 'failed': the same ref must not run the work a second time
+        store.update_task(task_id, "uncertain", error=str(exc))
+        return
     except Exception as exc:  # whatever happens, the task must not stay 'working'
         store.update_task(task_id, "failed", error=str(exc) or type(exc).__name__)
         return

@@ -21,6 +21,8 @@ from .policy import Policy, PolicyError, parse_policy
 from .presets import HERMES_READ_ONLY_TOOLSETS, get_preset
 
 DEFAULT_TIMEOUT = 180
+DEFAULT_TASK_TIMEOUT = 1800  # background tasks (hail send) may take longer than someone waiting for an answer
+MAX_TASK_TIMEOUT = 5 * 3600  # below tasks.STALE_AFTER: a running task is never mistaken for a dead one
 DEFAULT_MAX_CHARS = 8000
 RESERVED_NAMES = frozenset(
     {
@@ -55,6 +57,7 @@ KNOWN_KEYS = frozenset(
         "preset",
         "host",
         "timeout",
+        "task_timeout",
         "max_chars",
         "command",
         "parser",
@@ -86,6 +89,7 @@ class Agent:
     preset: str
     host: str | None = None
     timeout: int = DEFAULT_TIMEOUT
+    task_timeout: int = DEFAULT_TASK_TIMEOUT  # the limit of a background task (hail send)
     max_chars: int = DEFAULT_MAX_CHARS
     command: str | None = None
     parser: str = "text"
@@ -233,12 +237,14 @@ def parse_agent(name: str, raw: Any) -> Agent:
     path = raw.get("path", [])
     if not isinstance(path, list) or not all(isinstance(p, str) for p in path):
         raise ConfigError(f"agent '{name}': 'path' must be a list of strings")
+    timeout = _positive_int(name, raw, "timeout", DEFAULT_TIMEOUT)
     variables = {**preset.defaults, **_extra_vars(raw), **_advice_settings(name, preset_name, raw, command)}
     return Agent(
         name=name,
         preset=preset_name,
         host=host,
-        timeout=_positive_int(name, raw, "timeout", DEFAULT_TIMEOUT),
+        timeout=timeout,
+        task_timeout=_task_timeout(name, raw, timeout),
         max_chars=_positive_int(name, raw, "max_chars", DEFAULT_MAX_CHARS),
         command=command,
         parser=parser,
@@ -343,6 +349,15 @@ def _host(name: str, value: Any) -> str | None:
 
 def _extra_vars(raw: dict[str, Any]) -> dict[str, str]:
     return {k: str(v) for k, v in raw.items() if k not in KNOWN_KEYS}
+
+
+def _task_timeout(name: str, raw: dict[str, Any], timeout: int) -> int:
+    value = _positive_int(name, raw, "task_timeout", min(max(timeout, DEFAULT_TASK_TIMEOUT), MAX_TASK_TIMEOUT))
+    if "task_timeout" in raw and not timeout <= value <= MAX_TASK_TIMEOUT:
+        raise ConfigError(
+            f"agent '{name}': 'task_timeout' must be between 'timeout' ({timeout}) and {MAX_TASK_TIMEOUT}"
+        )
+    return value
 
 
 def _positive_int(name: str, raw: dict[str, Any], key: str, default: int) -> int:

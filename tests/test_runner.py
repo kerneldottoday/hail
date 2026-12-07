@@ -6,7 +6,7 @@ import pytest
 from conftest import FakeProc
 
 from hail.config import parse_agent
-from hail.runner import HailError, ask, build, remote_quote
+from hail.runner import SSH_OPTIONS, HailError, ask, build, remote_quote
 
 TRICKY = 'Salut "toi" $HOME `id` éè \' ; rm -rf /'
 
@@ -14,7 +14,7 @@ TRICKY = 'Salut "toi" $HOME `id` éè \' ; rm -rf /'
 def test_remote_hermes_script():
     agent = parse_agent("h", {"preset": "hermes", "host": "vps", "bin": "~/.local/bin/hermes"})
     inv = build(agent, "hi")
-    assert inv.argv[:7] == ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", "vps")
+    assert inv.argv[: len(SSH_OPTIONS) + 3] == ("ssh", *SSH_OPTIONS, "--", "vps")
     assert 'msg=$(cat); exec "$@" "$HOME/.local/bin/hermes" chat -q "$msg" -Q --max-turns 8' in inv.argv[-1]
     assert inv.stdin == "hi"
 

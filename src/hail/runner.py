@@ -11,18 +11,22 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .config import Agent
-from .errors import AgentUnusable, Temporary, UsageError
+from .errors import AgentUnusable, Temporary, Uncertain, UsageError
 from .errors import HailError as HailError  # re-exported: older imports use hail.runner.HailError
 from .parsers import parse, split_footer
 from .presets import get_preset
 
-SSH_OPTIONS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10")
+# The keepalive holds a connection that stays silent for minutes while the agent works (NAT, Wi-Fi, satellite).
+KEEPALIVE = ("-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6")
+SSH_OPTIONS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", *KEEPALIVE)
 MESSAGE = "{message}"
 CMD_SHIM_SUFFIXES = (".cmd", ".bat")
 KILL_GRACE = 5  # seconds between TERM and KILL on the server
 ADVICE_COMMAND = "advice_command"  # preset 'command': the read-only variant run in advice mode
 SSH_FAILED = 255  # ssh's own exit code when it could not connect or authenticate
 RETRY_WINDOW = 15.0  # seconds: an SSH failure this fast happened before the agent could start
+CONNECT_WINDOW = 60.0  # seconds: trying several dead addresses can take longer than RETRY_WINDOW
+PARTIAL_CHARS = 4000  # what is kept of an answer cut by a lost connection
 RETRY_PAUSE = 2.0  # seconds before the single retry
 # ssh messages that only appear before a session (and so the agent) could start. A reset or broken pipe
 # after login, or an agent exiting 255 itself, is not in this list: resending could run the agent twice.
@@ -188,13 +192,22 @@ def ask(
     inv = build(agent, message, env=env, mode=mode, drop_env=drop_env)
     started = time.monotonic()
     proc = _run(agent, inv)
-    if _ssh_failed_early(agent, proc, time.monotonic() - started):
+    elapsed = time.monotonic() - started
+    if _ssh_failed_early(agent, proc, elapsed):
         time.sleep(RETRY_PAUSE)  # once, and only when ssh says the session never opened
+        started = time.monotonic()
         proc = _run(agent, inv)
+        elapsed = time.monotonic() - started
     raw = proc.stdout.decode("utf-8", errors="replace")
     text = parse(agent.parser, raw)
+    err = proc.stderr.decode("utf-8", errors="replace").strip()[-500:]
+    if _ssh_lost(agent, proc, elapsed):
+        partial = f"\npartial output:\n{(text or raw.strip())[-PARTIAL_CHARS:]}" if raw.strip() else ""
+        raise Uncertain(
+            f"'{agent.name}': connection to {agent.host} lost after {elapsed:.0f}s, "
+            f"it may have done part of the work: {err}{partial}"
+        )
     if not text:
-        err = proc.stderr.decode("utf-8", errors="replace").strip()[-500:]
         if agent.is_remote and proc.returncode == SSH_FAILED:
             raise Temporary(f"'{agent.name}': ssh could not reach {agent.host} (exit 255): {err}")
         raise AgentUnusable(f"'{agent.name}' returned nothing (exit {proc.returncode}): {err}")
@@ -211,6 +224,18 @@ def _ssh_failed_early(agent: Agent, proc: subprocess.CompletedProcess[bytes], el
     return any(marker in err for marker in BEFORE_SESSION)
 
 
+def _ssh_lost(agent: Agent, proc: subprocess.CompletedProcess[bytes], elapsed: float) -> bool:
+    """The connection ended (exit 255) once the agent could have started: it printed something, or time passed."""
+    if not agent.is_remote or proc.returncode != SSH_FAILED:
+        return False
+    if proc.stdout.strip():
+        return True
+    # "ssh: connect to host ..." is only printed before login; "Connection timed out" alone also ends a session
+    lines = proc.stderr.decode("utf-8", errors="replace").lower().splitlines()
+    never_connected = elapsed < CONNECT_WINDOW and any(line.startswith("ssh: ") for line in lines)
+    return elapsed >= RETRY_WINDOW and not never_connected
+
+
 def _run(agent: Agent, inv: Invocation) -> subprocess.CompletedProcess[bytes]:
     try:
         return subprocess.run(
@@ -225,7 +250,10 @@ def _run(agent: Agent, inv: Invocation) -> subprocess.CompletedProcess[bytes]:
             check=False,
         )
     except subprocess.TimeoutExpired:
-        raise Temporary(f"'{agent.name}' did not answer within {agent.timeout}s") from None
+        longer = f" (hail send allows {agent.task_timeout}s)" if agent.task_timeout > agent.timeout else ""
+        raise Uncertain(
+            f"'{agent.name}' did not answer within {agent.timeout}s, it may have done part of the work{longer}"
+        ) from None
     except FileNotFoundError as exc:
         raise AgentUnusable(f"'{agent.name}': command not found ({exc.filename})") from None
     except OSError as exc:

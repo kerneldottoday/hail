@@ -59,7 +59,7 @@ class Message:
     hop: int
     sender: str
     recipient: str
-    kind: str  # ask | reply | error | refused | human
+    kind: str  # ask | reply | error | uncertain | refused | human
     mode: str
     text: str
 
@@ -295,12 +295,12 @@ class Store(TaskStore):
         return frozenset(str(r[0]) for r in rows), top
 
     def unanswered(self, since: float) -> tuple[tuple[str, str, float], ...]:
-        """(thread, agent, time) of asks since ``since`` that the agent has not answered yet (reply or error)."""
+        """(thread, agent, time) of asks since ``since`` that the agent has not answered yet."""
         with self._db() as db:
             rows = db.execute(
                 "SELECT a.thread, a.recipient, a.ts FROM messages a WHERE a.kind = 'ask' AND a.ts >= ? "
                 "AND NOT EXISTS (SELECT 1 FROM messages r WHERE r.thread = a.thread AND r.id > a.id "
-                "AND r.sender = a.recipient AND r.kind IN ('reply', 'error'))",
+                "AND r.sender = a.recipient AND r.kind IN ('reply', 'error', 'uncertain'))",
                 (since,),
             ).fetchall()
         return tuple((str(r[0]), str(r[1]), float(r[2])) for r in rows)

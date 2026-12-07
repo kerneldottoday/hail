@@ -37,7 +37,15 @@ PROBE_SECONDS = 60.0
 SHIMMER_SECONDS = 0.08
 THREAD_LIMIT = 50
 LOG_MIN_WIDTH = 20
-KIND_STYLE = {"ask": "bold", "reply": "", "error": "red", "refused": "yellow", "human": "cyan", "council": "bold"}
+KIND_STYLE = {
+    "ask": "bold",
+    "reply": "",
+    "error": "red",
+    "uncertain": "yellow",
+    "refused": "yellow",
+    "human": "cyan",
+    "council": "bold",
+}
 JOURNAL_ERRORS = (sqlite3.Error, OSError)
 KEYS_NORMAL = "h/l pane · j/k move · ⏎ open · r reply · n new · / search · s stop · a agents · esc close · q quit"
 KEYS_INSERT = "⏎ send · esc cancel"

@@ -9,7 +9,7 @@ from conftest import FakeProc
 
 from hail import cli, runner, tasks
 from hail.config import parse_agent
-from hail.errors import EXIT
+from hail.errors import EXIT, Uncertain
 from hail.runner import HailError, Reply, ask
 
 CONFIG = """
@@ -226,8 +226,9 @@ def test_retry_on_failures_before_the_session_started(procs, monkeypatch, stderr
 def test_no_retry_when_the_agent_printed_something(procs):
     queue, calls = procs
     queue.append(FakeProc(b"partial answer", b"", 255))
-    reply = ask(parse_agent("h", {"preset": "hermes", "host": "vps"}), "x")
-    assert reply.text == "partial answer" and not reply.ok and len(calls) == 1
+    with pytest.raises(Uncertain, match="partial answer"):  # since 0.8.2; an 'error' reply before
+        ask(parse_agent("h", {"preset": "hermes", "host": "vps"}), "x")
+    assert len(calls) == 1
 
 
 # --json -----------------------------------------------------------------------
