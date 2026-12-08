@@ -357,7 +357,10 @@ def test_new_messages_get_an_unread_dot_until_opened(journal):
         await pilot.pause()
         dotted = flag()
         app.open_thread("t-a")
-        await pilot.pause()
+        for _ in range(50):  # the reload runs after the next refresh: one pause is not always enough
+            await pilot.pause(0.05)
+            if not flag():
+                break
         return before, dotted, flag()
 
     assert drive(app, steps) == ("", "●", "")
