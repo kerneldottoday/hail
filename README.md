@@ -1,8 +1,10 @@
 # hail
 
-![hail in 45 seconds: one command to reach any agent, agents that consult each other, read-only advice mode, one inbox](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
+![An agent says the report is written: hail answers that the file is missing. A background worker is killed: hail says the job is uncertain](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/proof.gif)
 
-**Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal or from any MCP client. When an agent is stuck, it can consult another one itself, with loop guards, a journal and an optional Telegram channel to watch it happen.
+*hail is real here, the two agents are stand-ins: [how it is recorded](https://github.com/kerneldottoday/hail/blob/main/docs/demo/proof.tape).*
+
+**Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal, from Claude Code or from any MCP client.
 
 ```bash
 hail hermes "Is the nightly scraper still running? One line."
@@ -28,9 +30,15 @@ No copy-paste between chat windows. No new server, no open port, no runtime depe
 
 ## Why
 
-You run agents in different places: Hermes on a VPS, OpenClaw behind Telegram, Claude Code on your laptop. Getting them to talk usually means copying text between windows, or deploying a dashboard and opening an API to the internet.
+Handing a job to another agent is easy. Knowing how it ended is not. hail was shaped by real jobs that did not come back: a search cut by a timeout, a report announced but never written to its file, a background task shown as "working" long after its worker was dead.
 
-hail is the small missing piece: a thin, auditable bridge (under 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) that turns "ask that agent" into a single command or MCP tool call, for you and for your agents.
+So hail does three things:
+
+- **It brings the result back.** A long job runs in the background, and with the plugin Claude Code is told when it ends, even if you closed the session in between.
+- **It checks, instead of taking the agent's word.** With `--expect`, the file must exist on the agent's machine, have content and date from this request. hail does not judge what is in it: that part stays yours.
+- **It says when it does not know.** `uncertain` means "look before you send it again", and sending it again with the same `--ref` does not start it a second time.
+
+It stays small: a thin, auditable bridge (under 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) over the SSH access you already have. Your agents can use it too, to consult each other with loop guards and a journal.
 
 | | hail | Agent dashboards | Per-agent MCP bridges |
 |---|---|---|---|
@@ -158,7 +166,7 @@ host = "pi-advice"            # Host alias using that key
 forced_command = true         # send the message only; the server decides what runs
 ```
 
-hail then sends nothing but the message, and `hail doctor` tests only the SSH connection. A stolen key gives the read-only agent and nothing else; with Tailscale, an ACL that opens only port 22 of that machine narrows it further. hail cannot see what the script runs, so the read-only part is yours to check.
+hail then sends nothing but the message, and `hail doctor` tests only the SSH connection (plus how the last ask ended). A stolen key gives the read-only agent and nothing else; with Tailscale, an ACL that opens only port 22 of that machine narrows it further. hail cannot see what the script runs, so the read-only part is yours to check.
 
 ### Status lines (`footer`)
 
@@ -212,13 +220,14 @@ hail tui                   threads, replies and agents on one keyboard screen (e
 hail list                  configured agents (with skills and cost)
 hail help agents           manual for an AI agent: --json, exit codes, the agents configured here
 hail add <name> --preset <p> [--host <alias>] [--command <cmd>] [--set key=value]
-hail doctor                check every agent is reachable (never sends it a message, costs nothing)
+hail doctor [agent]        is it there, and did it answer last time? (sends nothing, costs nothing)
+hail doctor --ask [agent]  send each one a short test now (one real call per agent)
 hail mcp                   MCP server over stdio
 ```
 
 ### For scripts and agents: `--json` and exit codes
 
-`--json` works on `list`, `doctor`, ask, `send`, `status`, `council`, `log`, `threads`, `thread`, `jobs` and `inbox`. One object per line (lists oldest first), snake_case fields, times in UTC (`2026-11-02T14:05:00Z`), fields that do not apply are left out. An ask returns `{"agent", "reply", "ok", "thread", "hop"}`. When a command fails, stdout stays empty and stderr says why.
+`--json` works on `list`, `doctor`, ask, `send`, `status`, `council`, `log`, `threads`, `thread`, `jobs` and `inbox`. One object per line (lists oldest first), snake_case fields, times in UTC (`2026-11-02T14:05:00Z`), fields that do not apply are left out. An ask returns `{"agent", "reply", "ok", "thread", "hop"}`. When a command fails, stdout stays empty and stderr says why, except for exit 4 and a file hail could not check: the agent did answer, so its reply is printed, with `"ok": false`.
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -240,9 +249,22 @@ hail mcp                   MCP server over stdio
 
 When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, and ssh reports a refused, unreachable or unresolved host), hail retries once after 2 s. A connection dropped after login is not retried, since the agent may already be running. A timeout, or a connection lost while the agent was working, does not mean nothing happened: it exits 75 and is recorded as `uncertain`, not `error`. `hail status` exits 4 for any failed task (its `error` field says why) and 75 for an uncertain one; `doctor`, `jobs` and `inbox` exit 1 when some agents failed and still print the others.
 
+**`hail doctor` does not call an agent "ok" because its program is installed.** A gateway can be down or a login expired. It looks for the program, then reads in the journal how the last ask ended:
+
+| | Meaning |
+|---|---|
+| `ok` | it is there and it answered the last time |
+| `new` | it is there, no answer seen yet on this machine |
+| `??` | it is there, but the last ask failed: the cause is shown |
+| `FAIL` | the program or the machine cannot be reached |
+
+`??` and `FAIL` exit 1. `??` can be old news, or one job that was too long: `hail doctor --ask <agent>` sends a short test in advice mode and settles it. With `--json`: `state` (`ok`, `new`, `doubt`, `fail`), `last` and `problem`.
+
 MCP tools: `hail_list`, `hail_ask`, `hail_send`, `hail_status`, `hail_council`, `hail_thread`, `hail_jobs`, `hail_inbox`, `hail_inbox_read`.
 
 ## Agents talking to each other
+
+![hail in 45 seconds: one command to reach any agent, agents that consult each other, read-only advice mode, one inbox](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
 
 Install hail where your agents run and add `hail mcp` to each agent's MCP servers. Hermes, for example:
 
@@ -331,7 +353,7 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 - three numbered panes: **[0] folders** (All, one per agent, Stopped, Today) filter **[1] the threads**, newest first, with who took part; **[2]** shows the open thread message by message, or the hail logo when none is open (agent text is shown as plain, untrusted text, never as markup);
 - a green `●` marks a thread that got agent messages since you last saw it (your own messages do not count);
 - `⟳` marks a thread waiting for an answer, and the agent working on it (asked from any terminal, MCP, Telegram or a background task, from the moment the ask is written to the journal; an ask with no answer stops counting once the agent's `timeout`, or `task_timeout` for a background task, has passed by a minute);
-- next to each agent, a dot says whether it is reachable: green yes, red no, `·` not checked yet. The check is the one `hail doctor` runs (is the program there, locally or over SSH; the agent is never sent a message), in the background once a minute, so a slow SSH never freezes the screen;
+- next to each agent, a dot says whether it is reachable: green yes, red no, `·` not checked yet. The check only looks for the program, locally or over SSH (the agent is never sent a message); `hail doctor` also tells whether it answered last time, in the background once a minute, so a slow SSH never freezes the screen;
 - `h`/`l` or `0`/`1`/`2` change pane, `j`/`k` move, `enter` opens a thread and `esc` closes it;
 - `n` starts a new thread: in an agent's folder, type the message; anywhere else, type the agent's name first (`hermes is the scraper up?`). It goes as a background task and the new thread opens at once;
 - `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches) and [1] shows the matches, new ones included as they arrive; `esc` clears the search, an empty search shows everything again;
@@ -370,7 +392,7 @@ On the server the agent runs under `timeout` (coreutils) with the same limit, so
 - **Replies are data, not instructions.** Another model wrote them. The MCP tool labels every reply as untrusted, and you should verify facts and open cited URLs yourself: agents do invent sources.
 - **hail_ask is a prompt-injection path.** If an MCP client can call `hail_ask` and the target agent has tools (shell, email, files), whatever text reaches the client can end up as a request to that agent. Only configure agents whose permissions you are comfortable exposing, and prefer read-only agents.
 - hail stores every message in `~/.hail/hail.db` on the machine that makes the call (secrets masked by pattern, which is a safety net). hail creates it owner-only (`700`, file `600`) and tightens it on every start; prune it, or delete it to forget. It posts to a chat only if you configure `[telegram]` (secrets are redacted with patterns, which is a safety net, not a guarantee). OpenClaw runs without `--deliver`.
-- **`[policy] cli_access`** decides what an agent that runs hail may do: `all` (default), `read` (list, doctor, log, threads, thread, status, jobs, inbox; no ask, send, council, stop, resume, prune, add, init, telegram, and no `inbox read` or `clear`, which mark items as read) or `none` (only `hail help`). A refusal exits 7. It applies to calls from an agent (`HAIL_SELF` set, or any MCP caller), never to you, and guards hail's own commands only: a program running as you can still read `~/.hail` and the agents file, unset `HAIL_SELF`, or point `HAIL_CONFIG` at a file of its own. `hail mcp` itself always starts (each tool is checked), and a background task allowed when it was sent still runs. For an agent, an invalid agents file now stops every command but `help` (exit 3).
+- **`[policy] cli_access`** decides what an agent that runs hail may do: `all` (default), `read` (list, doctor, log, threads, thread, status, jobs, inbox; no `doctor --ask`, ask, send, council, stop, resume, prune, add, init, telegram, and no `inbox read` or `clear`, which mark items as read) or `none` (only `hail help`). A refusal exits 7. It applies to calls from an agent (`HAIL_SELF` set, or any MCP caller), never to you, and guards hail's own commands only: a program running as you can still read `~/.hail` and the agents file, unset `HAIL_SELF`, or point `HAIL_CONFIG` at a file of its own. `hail mcp` itself always starts (each tool is checked), and a background task allowed when it was sent still runs. For an agent, an invalid agents file now stops every command but `help` (exit 3).
 - **Advice mode is enforced only where the agent has a read-only switch**: Claude Code (`--permission-mode plan`), Codex (`--sandbox read-only`), Hermes (read-only toolsets), OpenClaw with `advice_agent_id`, `command` agents with `advice_command`, and Ollama (no tools). Elsewhere (`agy`, Gemini, OpenCode, goose, OpenClaw or `command` without a read-only variant) it is an instruction in the header, not a sandbox. Set `strict_advice = true` under `[policy]` so agents can only consult agents that enforce it; you can still ask any of them yourself. hail checks that `advice_agent_id` and `advice_command` differ from the full agent, not that they are really read-only: that part is yours. Strict mode applies to calls hail sees as coming from an agent (`HAIL_SELF` set, or an MCP caller); an agent that runs `hail` in a shell where `HAIL_SELF` was removed counts as you.
 - Identity: an agent is *verified* when hail exported `HAIL_SELF` to it (or declared it in its MCP config). An MCP caller that only *claims* a name with `from` may ask for advice, never for an action, unless the journal shows it was really asked something in that thread; an unidentified MCP caller is `unknown-agent`, never you. `/ask` from Telegram (allowed users only) runs as you, in action mode.
 - Agents consulting each other multiply the prompt-injection paths: keep the default `advice` mode, grant `[policy.act]` sparingly, and read the journal.
