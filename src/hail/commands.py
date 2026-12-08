@@ -80,7 +80,7 @@ def cmd_ask(agent: str | None, argv: list[str]) -> int:
         row["problem"] = out.problem
         print(render.dumps(render.compact({**row, "footer": footer})))
     else:
-        print(out.text)
+        print(out.text, flush=True)  # before what hail says about it, also when both go to one pipe
         if footer:
             print(footer, file=sys.stderr)  # the agent's status line: for you, not part of the reply
         print(f"hail: thread {out.thread} · hop {out.hop}", file=sys.stderr)
@@ -306,7 +306,7 @@ def cmd_tui(argv: list[str]) -> int:
         raise UsageError("usage: hail tui")
     if importlib.util.find_spec("textual") is None:
         raise HailError(TUI_MISSING)
-    from .cli import check  # the same probe as hail doctor: never sends a message, costs nothing
+    from .doctor import check  # is the program there: never sends a message, costs nothing
     from .tui import HailBoard
 
     app = make_app()

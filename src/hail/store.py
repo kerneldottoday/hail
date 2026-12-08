@@ -223,6 +223,22 @@ class Store(TaskStore):
         )
         return tuple((m.sender, m.text) for m in rows)
 
+    def last_outcome(self, agent: str) -> Message | None:
+        """How the last ask to ``agent`` that ended did end (None = none did).
+
+        A missing --expect file is journaled as an error right after the reply: the reply is returned, it did answer.
+        """
+        ended = self._messages(
+            "WHERE sender = ? AND kind IN ('reply', 'error', 'uncertain') ORDER BY id DESC LIMIT 1", (agent,)
+        )
+        if not ended or ended[0].kind == "reply":
+            return ended[0] if ended else None
+        before = self._messages(
+            "WHERE thread = ? AND id < ? AND (sender = ? OR recipient = ?) ORDER BY id DESC LIMIT 1",
+            (ended[0].thread, ended[0].id, agent, agent),
+        )
+        return before[0] if before and before[0].kind == "reply" and before[0].sender == agent else ended[0]
+
     def notes(self, thread: str) -> tuple[str, ...]:
         return tuple(m.text for m in self._messages("WHERE thread = ? AND kind = 'human' ORDER BY id", (thread,)))
 

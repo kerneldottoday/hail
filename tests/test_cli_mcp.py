@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from conftest import FakeProc
 
-from hail import cli, mcp
+from hail import cli, doctor, mcp
 from hail.config import load_agents
 from hail.runner import Reply
 
@@ -102,10 +102,10 @@ def test_doctor(agents_file, fake_run, capsys, monkeypatch):
     agents_file(CONFIG + 'path = ["~/bin"]\n')
     calls, state = fake_run
     state["proc"] = FakeProc(b"/home/u/.local/bin/hermes\n")
-    monkeypatch.setattr(cli.shutil, "which", lambda p, path=None: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda p, path=None: None)
     assert cli.main(["doctor"]) == 1  # local 'cat' reported missing
     out = capsys.readouterr().out
-    assert "ok   hermes" in out and "FAIL me" in out
+    assert "new  hermes" in out and "FAIL me" in out
     assert calls[0]["argv"][-1].startswith("sh -c ")
 
 

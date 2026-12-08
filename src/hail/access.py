@@ -31,6 +31,8 @@ def command_name(argv: Sequence[str], known: frozenset[str]) -> str:
         return f"inbox {writes[0]}" if writes else name
     if name == "export" and "--to" in argv[1:]:  # printing a thread reads; writing a file does not
         return "export --to"
+    if name == "doctor" and "--ask" in argv[1:]:  # looking is free; --ask sends a message
+        return "doctor --ask"
     return name
 
 

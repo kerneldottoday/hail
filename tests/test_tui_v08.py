@@ -217,12 +217,12 @@ def test_the_agents_view_shows_reachability_last(journal):
 
 
 def test_cli_tui_probes_with_the_doctor_check(agents_file, monkeypatch):
-    from hail import cli
+    from hail import cli, doctor
 
     agents_file(CONFIG)
     ran: list = []
     monkeypatch.setattr("hail.tui.HailBoard.run", lambda self: ran.append(self.probe))
-    assert cli.main(["tui"]) == 0 and ran == [cli.check]
+    assert cli.main(["tui"]) == 0 and ran == [doctor.check]
 
 
 # review fixes ---------------------------------------------------------------------------------------------
