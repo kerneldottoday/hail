@@ -41,15 +41,19 @@ Sleep 900ms
 Escape
 Sleep 1s
 
+# a new thread, then cancel
+Type "n"
+Sleep 600ms
+Type "hermes check the feed again"
+Sleep 900ms
+Escape
+Sleep 1s
+
 # folders filter the threads
 Type "0"
 Sleep 600ms
 Type "j"
 Sleep 900ms
-Type "j"
-Sleep 1.5s
-Type "k"
-Sleep 400ms
 Type "k"
 Sleep 600ms
 Type "1"

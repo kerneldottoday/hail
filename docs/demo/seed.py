@@ -12,17 +12,19 @@ from pathlib import Path
 
 from hail.store import default_store
 
+# `uv` stands in for the three agents: it is there, so their dots are green, and the demo never sends them anything
 AGENTS = """[agents.claude]
-preset = "claude"
+preset = "command"
+command = "uv --version"
 
 [agents.hermes]
-preset = "hermes"
-host = "vps"
+preset = "command"
+command = "uv --version"
 max_calls_per_day = 40
 
 [agents.openclaw]
-preset = "openclaw"
-host = "vps"
+preset = "command"
+command = "uv --version"
 """
 
 THREADS = (

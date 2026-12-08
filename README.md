@@ -1,8 +1,8 @@
 # hail
 
-![An agent says the report is written: hail answers that the file is missing. A background worker is killed: hail says the job is uncertain](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/proof.gif)
+![hail in 32 seconds: an agent says the report is saved, hail finds the file missing; a worker is killed, hail says uncertain; a finished job wakes Claude Code; every thread in one screen](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
 
-*hail is real here, the two agents are stand-ins: [how it is recorded](https://github.com/kerneldottoday/hail/blob/main/docs/demo/proof.tape).*
+*What hail prints is real, shortened to fit; the agents are stand-ins.*
 
 **Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal, from Claude Code or from any MCP client.
 
@@ -25,6 +25,10 @@ hail send hermes --ref prices-today --expect '~/reports/prices.md' "Compare toda
 | the connection drops while the agent works | `uncertain`, with the output so far |
 | you send the same job again with the same `--ref` | the same task, not a second run (a `failed` one may be retried) |
 | you close Claude Code before the end | the job goes on, and the next session in that folder is told (with the plugin) |
+
+The first two, in a plain terminal ([how it is recorded](https://github.com/kerneldottoday/hail/blob/main/docs/demo/proof.tape)):
+
+![A terminal: the agent says the report is written, hail answers that the file is missing, then a background worker is killed and hail says the job is uncertain](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/proof.gif)
 
 No copy-paste between chat windows. No new server, no open port, no runtime dependency (only `tomli` on Python 3.10): hail rides on the SSH access you already have.
 
@@ -263,8 +267,6 @@ When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, 
 MCP tools: `hail_list`, `hail_ask`, `hail_send`, `hail_status`, `hail_council`, `hail_thread`, `hail_jobs`, `hail_inbox`, `hail_inbox_read`.
 
 ## Agents talking to each other
-
-![hail in 45 seconds: one command to reach any agent, agents that consult each other, read-only advice mode, one inbox](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
 
 Install hail where your agents run and add `hail mcp` to each agent's MCP servers. Hermes, for example:
 
