@@ -2,6 +2,16 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.9.0 - 2026-12-08
+
+### Added
+
+- The result of a background task always comes back
+
+### Fixed
+
+- A message was sent twice, once as its own history
+
 ## 0.8.2 - 2026-12-07
 
 ### Fixed
