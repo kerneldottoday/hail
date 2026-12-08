@@ -2,6 +2,20 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.9.1 - 2026-12-08
+
+### Added
+
+- Hail doctor --ask [agent]: send a short test and say who answered
+
+### Fixed
+
+- Hail doctor no longer calls an agent ok when its last ask failed
+
+### Documentation
+
+- The README shows what hail is for: the result comes back, or you know why
+
 ## 0.9.0 - 2026-12-08
 
 ### Added

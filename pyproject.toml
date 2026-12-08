@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hail-agent"
-version = "0.9.0"
+version = "0.9.1"
 description = "Hand a job to any AI agent (Hermes, OpenClaw, Claude Code, Codex, any CLI), here or over SSH. The result comes back, or you know why."
 readme = "README.md"
 license = "MIT"

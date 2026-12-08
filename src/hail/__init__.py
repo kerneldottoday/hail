@@ -1,3 +1,3 @@
 """hail - hand a job to any AI agent, here or over SSH: the result comes back, or you know why."""
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
