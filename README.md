@@ -2,7 +2,7 @@
 
 ![hail in 45 seconds: one command to reach any agent, agents that consult each other, read-only advice mode, one inbox](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
 
-**Talk to your AI agents from anywhere, and let them talk to each other.** One command to message Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal or from any MCP client. When an agent is stuck, it can consult another one itself, with loop guards, a journal and an optional Telegram channel to watch it happen.
+**Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal or from any MCP client. When an agent is stuck, it can consult another one itself, with loop guards, a journal and an optional Telegram channel to watch it happen.
 
 ```bash
 hail hermes "Is the nightly scraper still running? One line."
@@ -10,13 +10,27 @@ hail openclaw "Summarise today's inbox in 3 bullets."
 echo "Long brief..." | hail reviewer
 ```
 
+For long jobs, what you get is the outcome, not the agent's word for it:
+
+```bash
+hail send hermes --ref prices-today --expect '~/reports/prices.md' "Compare today's prices and write the report."
+```
+
+| What goes wrong | What hail tells you |
+|---|---|
+| the agent says "done" but the file is not there | `failed`, with its answer kept |
+| the background worker is killed | `uncertain` at the next look, not "working" for hours |
+| the connection drops while the agent works | `uncertain`, with the output so far |
+| you send the same job again with the same `--ref` | the same task, not a second run (a `failed` one may be retried) |
+| you close Claude Code before the end | the job goes on, and the next session in that folder is told (with the plugin) |
+
 No copy-paste between chat windows. No new server, no open port, no runtime dependency (only `tomli` on Python 3.10): hail rides on the SSH access you already have.
 
 ## Why
 
 You run agents in different places: Hermes on a VPS, OpenClaw behind Telegram, Claude Code on your laptop. Getting them to talk usually means copying text between windows, or deploying a dashboard and opening an API to the internet.
 
-hail is the small missing piece: a thin, auditable bridge (under 5,000 lines of Python, standard library only; the optional keyboard screen adds Textual) that turns "ask that agent" into a single command or MCP tool call, for you and for your agents.
+hail is the small missing piece: a thin, auditable bridge (under 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) that turns "ask that agent" into a single command or MCP tool call, for you and for your agents.
 
 | | hail | Agent dashboards | Per-agent MCP bridges |
 |---|---|---|---|
@@ -67,7 +81,7 @@ Paste this into Claude Code:
 
 > Install hail from https://github.com/kerneldottoday/hail following its INSTALL.md, then help me add my agents.
 
-Or install it as a plugin, which also teaches Claude when and how to use it:
+Or install it as a plugin. It teaches Claude when and how to use hail, and it brings results back: Claude sends a long job with `hail send`, carries on or stops, and is woken when the job has ended. If you close the session first, the next one you open in that folder is told. It needs the `hail` command on your PATH:
 
 ```
 /plugin marketplace add kerneldottoday/hail
@@ -181,6 +195,7 @@ hail <agent> "message"     ask an agent (or pipe the message on stdin)
     [--json] [--thread T] [--mode advice|action] [--from NAME] [--hop N]
 hail ask --skill S "msg"   ask the cheapest agent that has skill S
 hail send <agent> "msg"    background task, prints its id
+  [--expect FILE]          the task fails unless the agent wrote FILE (also on a plain ask)
     [--ref R]              same R again = the same task, never started twice
 hail status <task>         state and result of a background task
 hail council --agents a,b [--synth c] "question"   several opinions, one synthesis
@@ -218,6 +233,10 @@ hail mcp                   MCP server over stdio
 | 75 | temporary: timeout, SSH unreachable, rate limit, daily cap | retry later, not in a loop |
 
 `hail send --ref R` (MCP: `ref`) makes retries safe: sending the same request with the same ref returns the task it already started (`"reused": true`) instead of starting a second one. A ref used for a different request exits 2. Once that task has failed, the same ref starts a new attempt of the same request; an `uncertain` task is not started again (look at what was done, then use a new ref). Refs are shared by all callers and freed when `prune` deletes their task. A background task runs at most once, even if its worker is started twice.
+
+**A task never stays "working" after its worker died.** The worker holds a file lock (`~/.hail/live/`) that the system frees when it dies, so the next look at the task (`hail status`, another `send`, the plugin) records it as `uncertain` at once. A task nobody picked up within a minute is `failed`: nothing was sent.
+
+**`--expect FILE` checks the work, not the answer.** Once the agent has answered, hail looks for the file on the agent's machine (over SSH for a remote one): it must exist, have content and date from this request. Otherwise the task is `failed` (exit 4) and the answer is kept; if hail could not look, it is `uncertain` (exit 75). It proves that a file was written, not that its content is right. Action mode only, not with `forced_command`. An agent allowed to ask for actions can use it too, and so learn whether a given file exists for your account. For a remote agent give a full path, in quotes: `--expect '~/reports/today.md'`.
 
 When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, and ssh reports a refused, unreachable or unresolved host), hail retries once after 2 s. A connection dropped after login is not retried, since the agent may already be running. A timeout, or a connection lost while the agent was working, does not mean nothing happened: it exits 75 and is recorded as `uncertain`, not `error`. `hail status` exits 4 for any failed task (its `error` field says why) and 75 for an uncertain one; `doctor`, `jobs` and `inbox` exit 1 when some agents failed and still print the others.
 

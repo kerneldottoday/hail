@@ -1,7 +1,7 @@
 {
   "name": "hail",
-  "version": "0.8.2",
-  "description": "Talk to your other AI agents (Hermes, OpenClaw, Claude Code, any CLI agent) locally or over SSH, without copy-paste.",
+  "version": "0.9.0",
+  "description": "Hand a job to any AI agent (Hermes, OpenClaw, Claude Code, Codex, any CLI), here or over SSH. The result comes back, or you know why. Wakes Claude when a background task has ended.",
   "author": { "name": "kerneldottoday" },
   "homepage": "https://github.com/kerneldottoday/hail",
   "license": "MIT"

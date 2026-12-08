@@ -29,6 +29,10 @@ _TARGET = {
     "mode": _MODE,
     "from": _FROM,
     "hop": {"type": "integer", "minimum": 0, "description": "The hop number shown in your [hail] header"},
+    "expect": {
+        "type": "string",
+        "description": "Action mode only: full path of a file the agent must write. hail checks that it exists",
+    },
 }
 
 

@@ -1,0 +1,25 @@
+{
+  "description": "Wakes Claude when a background task sent with hail has ended",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "if": "Bash(hail *)", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 },
+          { "type": "command", "if": "PowerShell(hail *)", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 }]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [{ "type": "command", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 }]
+      }
+    ]
+  }
+}

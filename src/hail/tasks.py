@@ -16,12 +16,14 @@ import time
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Protocol
 
+from . import liveness
 from .errors import AgentUnusable, NotFound, Temporary, Uncertain, UsageError
 from .hub import Outcome, Request
 from .store import Store, Task
 
 MAX_ACTIVE = 8  # background tasks submitted or working at once
-STALE_AFTER = 6 * 3600  # a task silent this long has lost its worker
+STALE_AFTER = 6 * 3600  # a task silent this long has lost its worker (only without a lock: hail 0.8, no file locks)
+START_GRACE = 60  # seconds a worker has to pick up its task
 REF_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
 
@@ -41,7 +43,7 @@ def submit(store: Store, req: Request, thread: str, sender: str, ref: str | None
     """Start a background ask. With ``ref``, sending the same request again returns the same task."""
     if ref is not None and not REF_RE.fullmatch(ref):
         raise UsageError(f"invalid ref '{ref[:80]}' (1-64 letters, digits, '.', '_', ':' or '-')")
-    store.reap_stale(STALE_AFTER)
+    reap(store)
     digest = _digest(req, sender)
     existing = store.task_for_ref(ref, digest) if ref else None
     if existing:
@@ -51,6 +53,8 @@ def submit(store: Store, req: Request, thread: str, sender: str, ref: str | None
     new_id = "k-" + secrets.token_hex(4)
     fields = {**asdict(req), "thread": thread, "sender": sender}
     del fields["background"]  # set by the worker; hail 0.8.1 would refuse a stored request that has it
+    if req.expect is None:
+        del fields["expect"]  # same reason, for hail 0.8
     task_id = store.create_task(new_id, fields, ref=ref, digest=digest)
     if task_id != new_id:  # another send with the same ref won the race
         return _again(store, task_id, ref)
@@ -71,13 +75,30 @@ def _again(store: Store, task_id: str, ref: str | None) -> Submitted:
 def _digest(req: Request, sender: str) -> str:
     """What makes two sends 'the same request' for a ref (the thread may be new each time)."""
     key = [req.agent, req.skill, req.message.strip(), req.mode, sender]
+    if req.expect:
+        key.append(req.expect)  # only then: refs sent before 0.9 keep their digest
     return hashlib.sha256(json.dumps(key, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def status(store: Store, task_id: str) -> Task | None:
     """A task as ``hail status`` shows it, after ending the ones whose worker died."""
-    store.reap_stale(STALE_AFTER)
+    reap(store)
     return store.get_task(task_id)
+
+
+def reap(store: Store) -> None:
+    """End the tasks whose worker is dead: the system has freed the lock it held."""
+    alive = []
+    for task_id in store.working_tasks():
+        path = store.lock_path(task_id, "run")
+        state = liveness.held(path)
+        if state:
+            alive.append(task_id)  # however long ago it started: the computer may have slept
+        elif state is False:
+            store.end_lost(task_id, "the background worker died: the agent may have done part of the work")
+            liveness.forget(path)
+    store.end_unstarted(START_GRACE, "the background worker did not start: nothing was sent")
+    store.reap_stale(STALE_AFTER, keep=tuple(alive))
 
 
 def spawn(task_id: str) -> None:
@@ -102,8 +123,16 @@ def run(hub: Consults, store: Store, task_id: str) -> None:
     task = store.get_task(task_id)
     if task is None:
         raise NotFound(f"unknown task '{task_id}'")
-    if not store.claim_task(task_id):
-        return  # already started or finished: a task runs once, however often its worker is called
+    try:
+        with liveness.hold(store.lock_path(task_id, "run")):  # before the claim: a working task is always held
+            if store.claim_task(task_id):
+                _work(hub, store, task)
+    except liveness.AlreadyHeld:
+        return  # a task runs once, however often its worker is called
+
+
+def _work(hub: Consults, store: Store, task: Task) -> None:
+    task_id = task.id
     try:
         req = replace(Request(**task.request), background=True)
     except TypeError as exc:
@@ -120,7 +149,8 @@ def run(hub: Consults, store: Store, task_id: str) -> None:
     if outcome.ok:
         store.update_task(task_id, "completed", result=outcome.text)
     else:
-        store.update_task(task_id, "failed", result=outcome.text, error="agent exited with an error")
+        ending = "uncertain" if outcome.unsure else "failed"
+        store.update_task(task_id, ending, result=outcome.text, error=outcome.problem or "agent exited with an error")
 
 
 def describe(task: Task) -> str:

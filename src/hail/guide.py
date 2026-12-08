@@ -12,12 +12,14 @@ hail - manual for AI agents
 
 Ask:      hail <agent> --json "message"        (or pipe the message on stdin)
           hail ask --skill <skill> --json "message"   the cheapest agent with that skill
-Answer:   {{"agent", "reply", "ok", "thread", "hop"}} on one line. On failure stdout is empty
-          and stderr says why; decide from the exit code.
+Answer:   {{"agent", "reply", "ok", "thread", "hop"}} on one line, plus "problem" when the
+          --expect file is not there. On failure stdout is empty and stderr says why; decide from the exit code.
 Context:  --thread T keeps a conversation; HAIL_THREAD / HAIL_HOP / HAIL_SELF are set for you
           when another agent called you through hail. Default mode is advice (read-only).
 Long job: hail send <agent> --ref <your-id> --json "msg" -> {{"id", "thread", "status", "ref", "reused"}};
           then hail status <id> --json. Retry with the same --ref: you get the same task, never a second one.
+          --expect <file> (action mode): the task fails unless the agent wrote that file, on its own machine.
+          In a Claude Code session with the hail plugin, do not poll: you are told when the task has ended.
           A task has its own, longer limit (task_timeout, 30 min by default): use it for any real work.
 Several:  hail council --json --agents a,b --synth c "question"
 Inspect:  hail list --json · hail doctor --json · hail log --json · hail threads --json · hail thread <id> --json

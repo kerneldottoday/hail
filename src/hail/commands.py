@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import time
 from dataclasses import dataclass
 
-from . import render, tasks
+from . import notice, render, tasks
 from .app import make_app
 from .config import ConfigError
 from .errors import EXIT, HailError, NotFound, UsageError
@@ -16,7 +17,19 @@ from .jobs_inbox import clean
 from .store import Message, default_store
 from .telegram import Telegram, TelegramError
 
-VALUE_FLAGS = ("--thread", "--mode", "--skill", "--from", "--hop", "--agents", "--synth", "-n", "--grep", "--ref")
+VALUE_FLAGS = (
+    "--thread",
+    "--mode",
+    "--skill",
+    "--from",
+    "--hop",
+    "--agents",
+    "--synth",
+    "-n",
+    "--grep",
+    "--ref",
+    "--expect",
+)
 BOOL_FLAGS = ("--json",)
 
 
@@ -54,6 +67,7 @@ def _request(agent: str | None, parsed: Parsed) -> Request:
         mode=parsed.flags.get("--mode"),
         sender=parsed.flags.get("--from"),
         hop=_int(parsed.flags["--hop"]) if "--hop" in parsed.flags else None,
+        expect=parsed.flags.get("--expect"),
     )
 
 
@@ -63,6 +77,7 @@ def cmd_ask(agent: str | None, argv: list[str]) -> int:
     footer = clean(out.footer)
     if "--json" in parsed.flags:
         row = {"agent": out.agent, "reply": out.text, "ok": out.ok, "thread": out.thread, "hop": out.hop}
+        row["problem"] = out.problem
         print(render.dumps(render.compact({**row, "footer": footer})))
     else:
         print(out.text)
@@ -70,7 +85,9 @@ def cmd_ask(agent: str | None, argv: list[str]) -> int:
             print(footer, file=sys.stderr)  # the agent's status line: for you, not part of the reply
         print(f"hail: thread {out.thread} · hop {out.hop}", file=sys.stderr)
     if not out.ok:
-        print(f"hail: '{out.agent}' exited with an error", file=sys.stderr)
+        print(f"hail: {out.problem or repr(out.agent) + ' exited with an error'}", file=sys.stderr)
+    if out.unsure:
+        return EXIT["temporary"]
     return EXIT["ok"] if out.ok else EXIT["agent_error"]
 
 
@@ -89,6 +106,8 @@ def cmd_send(argv: list[str]) -> int:
     ref = parsed.flags.get("--ref")
     sub = tasks.submit(app.store, req, app.hub.thread_for(req.thread), app.hub.sender_for(req.sender), ref=ref)
     task = app.store.get_task(sub.id) if sub.reused else None
+    if not sub.reused:
+        notice.register(app.store, sub.id, os.environ)
     status = task.status if task else "submitted"
     if "--json" in parsed.flags:
         row = {"id": sub.id, "thread": sub.thread, "status": status, "ref": sub.ref, "reused": sub.reused}
@@ -104,9 +123,11 @@ def cmd_status(argv: list[str]) -> int:
     argv = list(parsed.words)
     if len(argv) != 1:
         raise UsageError("usage: hail status <task-id>")
-    task = tasks.status(default_store(), argv[0])
+    store = default_store()
+    task = tasks.status(store, argv[0])
     if task is None:
         raise NotFound(f"unknown task '{argv[0]}'")
+    notice.opened(store, task, os.environ)
     if "--json" in parsed.flags:
         print(render.dumps(render.task_row(task)))
     else:
@@ -120,6 +141,15 @@ def cmd_task(argv: list[str]) -> int:
     app = make_app()
     tasks.run(app.hub, app.store, argv[0])
     return 0
+
+
+def cmd_hook(_argv: list[str]) -> int:
+    """Run by the Claude Code plugin. Only a real notice may exit 2: any other trouble stays silent for Claude."""
+    try:
+        return notice.hook(default_store(), sys.stdin.read(), os.environ)
+    except Exception as exc:
+        print(f"hail: {exc}", file=sys.stderr)
+        return EXIT["error"]
 
 
 def cmd_council(argv: list[str]) -> int:

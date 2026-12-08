@@ -9,11 +9,12 @@ and tells the notifiers (Telegram).
 from __future__ import annotations
 
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 
-from . import envelope
+from . import envelope, proof
 from .config import COSTS, Agent, Config
 from .envelope import USER, Context, Event
 from .errors import HailError, NotFound, Refused, Throttled, Uncertain, UsageError
@@ -46,6 +47,7 @@ class Request:
     sender: str | None = None  # honoured only when hail is not running inside an agent
     hop: int | None = None  # the caller's own hop from its [hail] header; can only raise the depth
     background: bool = False  # run by a background worker: the agent gets its task_timeout
+    expect: str | None = None  # a file the agent must write: hail checks it once the agent has answered
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,8 @@ class Outcome:
     ok: bool
     exit_code: int = 0  # set when hail itself failed before or instead of the agent (council answers)
     footer: str = ""  # the agent's status line: for you only, never for an agent caller nor the journal
+    problem: str = ""  # the agent answered, but the file it had to write is not there
+    unsure: bool = False  # ... or hail could not look
 
 
 @dataclass(frozen=True)
@@ -115,15 +119,20 @@ class Hub:
             verified = self.store.depth_of(thread, sender) > 0  # it was really asked something here
         mode = req.mode or ("action" if sender == USER else "advice")
         agent = self._target(req, sender, mode)
+        message = req.message.strip()
+        if req.expect:
+            proof.validate(agent, req.expect, mode)
+            message += proof.instruction(req.expect)
         if req.background:
             agent = replace(agent, timeout=agent.task_timeout)
         base = max(self._base_hop(thread, sender), _declared_hop(req.hop) if sender != USER else 0)
         ctx = Context(thread, base + 1, sender, agent.name, mode, self.config.policy.max_hops)
-        self._guard(ctx, verified, req.message.strip())
-        history = self.store.history(thread, agent.name)
+        history = self.store.history(thread, agent.name)  # before _guard records this ask, or it is sent twice
+        self._guard(ctx, verified, message)
         notes = self.store.notes(thread)
-        budget = min(envelope.DEFAULT_BUDGET, max(agent.max_chars - len(req.message) - 10, 0))
-        text = envelope.compose(ctx, req.message.strip(), history, notes, budget)
+        budget = min(envelope.DEFAULT_BUDGET, max(agent.max_chars - len(message) - 10, 0))
+        text = envelope.compose(ctx, message, history, notes, budget)
+        started = time.time()
         try:
             reply = ask(agent, text, env=envelope.callee_env(ctx), mode=mode, drop_env=self.secret_env)
         except HailError as exc:
@@ -131,7 +140,13 @@ class Hub:
             raise
         self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
         footer = reply.footer if sender == USER else ""  # an agent's costs and balance stay with you
-        return Outcome(thread, ctx.hop, agent.name, reply.text, reply.ok, footer=footer)
+        verdict = proof.check(agent, req.expect, started) if req.expect and reply.ok else proof.Verdict()
+        if verdict.problem:
+            self._log(ctx, "uncertain" if verdict.unsure else "error", verdict.problem, reverse=True)
+        ok = reply.ok and not verdict.problem
+        return Outcome(
+            thread, ctx.hop, agent.name, reply.text, ok, footer=footer, problem=verdict.problem, unsure=verdict.unsure
+        )
 
     def council(
         self,

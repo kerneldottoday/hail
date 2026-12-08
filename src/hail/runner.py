@@ -258,3 +258,20 @@ def _run(agent: Agent, inv: Invocation) -> subprocess.CompletedProcess[bytes]:
         raise AgentUnusable(f"'{agent.name}': command not found ({exc.filename})") from None
     except OSError as exc:
         raise AgentUnusable(f"'{agent.name}': could not start ({exc})") from None
+
+
+def ssh_run(host: str, remote: str) -> tuple[subprocess.CompletedProcess[bytes] | None, str]:
+    """One short command on a server: its result, or None and why it did not run."""
+    try:
+        proc = subprocess.run(
+            ["ssh", *SSH_OPTIONS, "--", host, remote],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return (None, f"ssh {host}: timeout")
+    except OSError as exc:
+        return (None, f"cannot run ssh: {exc}")
+    return (proc, "")

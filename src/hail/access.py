@@ -19,7 +19,8 @@ READ_COMMANDS = frozenset({"list", "doctor", "log", "threads", "thread", "status
 READ_TOOLS = frozenset({"hail_list", "hail_status", "hail_jobs", "hail_inbox", "hail_thread"})
 WRITE_INBOX = frozenset({"read", "clear"})  # reading an item marks it as read
 # mcp: each tool is checked on its own. _task: starts a task that was allowed when sent, at most once.
-EXEMPT = frozenset({"mcp", "_task"})
+# _hook: tells a Claude Code session that its own tasks ended, sends nothing.
+EXEMPT = frozenset({"mcp", "_task", "_hook"})
 
 
 def command_name(argv: Sequence[str], known: frozenset[str]) -> str:

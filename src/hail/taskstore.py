@@ -5,15 +5,18 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import liveness
 from .errors import UsageError
 from .redact import redact
 
 ACTIVE = "('submitted', 'working')"
+MAX_NOTICES = 3  # times a session is told about one ended task it does not open
 
 
 @dataclass(frozen=True)
@@ -62,19 +65,97 @@ class TaskStore:
             rows = db.execute(f"SELECT request FROM tasks WHERE status IN {ACTIVE}").fetchall()
         return frozenset(str(json.loads(r[0]).get("thread")) for r in rows)
 
-    def reap_stale(self, max_age: float) -> int:
-        """End tasks not updated for ``max_age`` seconds: their worker died (reboot, kill).
+    def reap_stale(self, max_age: float, keep: tuple[str, ...] = ()) -> int:
+        """End tasks not updated for ``max_age`` seconds, except ``keep``: their worker died (reboot, kill).
 
         One that was working may have reached the agent: uncertain, so its ref does not run it again.
         """
         now = time.time()
+        marks = ",".join("?" * len(keep))
         with self._db() as db:
             cur = db.execute(
                 f"UPDATE tasks SET status = CASE status WHEN 'working' THEN 'uncertain' ELSE 'failed' END, "
-                f"error = ?, updated = ? WHERE status IN {ACTIVE} AND updated < ?",
-                ("stale: the background worker stopped without reporting", now, now - max_age),
+                f"error = ?, updated = ? WHERE status IN {ACTIVE} AND updated < ? AND id NOT IN ({marks})",
+                ("stale: the background worker stopped without reporting", now, now - max_age, *keep),
             )
             return cur.rowcount
+
+    def working_tasks(self) -> tuple[str, ...]:
+        with self._db() as db:
+            return tuple(r[0] for r in db.execute("SELECT id FROM tasks WHERE status = 'working'"))
+
+    def end_lost(self, task_id: str, error: str) -> bool:
+        """The worker of a working task died: the agent may have done the work, so it is uncertain, not failed."""
+        with self._db() as db:
+            cur = db.execute(
+                "UPDATE tasks SET status = 'uncertain', error = ?, updated = ? WHERE id = ? AND status = 'working'",
+                (error, time.time(), task_id),
+            )
+            return cur.rowcount == 1
+
+    def end_unstarted(self, max_age: float, error: str) -> int:
+        """Fail tasks no worker picked up: nothing was sent, and a late worker cannot claim them any more."""
+        now = time.time()
+        with self._db() as db:
+            cur = db.execute(
+                "UPDATE tasks SET status = 'failed', error = ?, updated = ? WHERE status = 'submitted' AND created < ?",
+                (error, now, now - max_age),
+            )
+            return cur.rowcount
+
+    def lock_path(self, task_id: str, role: str) -> Path:
+        """The file a worker ('run') or a waiting session ('watch') holds while it lives."""
+        return self.path.parent / "live" / f"{task_id}.{role}"
+
+    def forget_dead_locks(self) -> None:
+        """Remove what killed processes left for tasks that have ended."""
+        active = set(self.working_tasks())
+        for path in (self.path.parent / "live").glob("k-*"):
+            if path.stem not in active and liveness.held(path) is False:
+                liveness.forget(path)
+
+    # who is told when a task ends (see notice.py)
+
+    def watch_task(self, task_id: str, session: str) -> None:
+        with self._db() as db:
+            db.execute("INSERT OR REPLACE INTO task_watch (task, session) VALUES (?,?)", (task_id, session))
+
+    def place_watches(self, session: str, folder: str) -> None:
+        """Remember the folder of a session's tasks: a later session there takes over if this one is closed."""
+        with self._db() as db:
+            db.execute("UPDATE task_watch SET folder = ? WHERE session = ? AND folder = ''", (folder, session))
+
+    def adopt_watches(self, session: str, folder: str, alive: Callable[[str], bool]) -> None:
+        """A session that starts takes over what Claude has not read in its folder, unless a live one waits for it."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT task FROM task_watch WHERE seen = 0 AND notices < ? "
+                "AND (session = ? OR (folder = ? AND folder != ''))",
+                (MAX_NOTICES, session, folder),
+            ).fetchall()
+        orphans = [(session, r[0]) for r in rows if not alive(r[0])]
+        with self._db() as db:
+            db.executemany("UPDATE task_watch SET session = ?, told = 0 WHERE task = ?", orphans)
+
+    def untold(self, session: str) -> tuple[str, ...]:
+        """Tasks of this session whose end it has neither read nor been told."""
+        with self._db() as db:
+            rows = db.execute("SELECT task FROM task_watch WHERE seen = 0 AND told = 0 AND session = ?", (session,))
+            return tuple(r[0] for r in rows)
+
+    def unseen_ids(self) -> tuple[str, ...]:
+        with self._db() as db:
+            return tuple(r[0] for r in db.execute("SELECT task FROM task_watch WHERE seen = 0"))
+
+    def task_seen(self, task_id: str) -> None:
+        with self._db() as db:
+            db.execute("UPDATE task_watch SET seen = 1 WHERE task = ?", (task_id,))
+
+    def count_notice(self, task_ids: tuple[str, ...]) -> None:
+        with self._db() as db:
+            db.executemany(
+                "UPDATE task_watch SET notices = notices + 1, told = 1 WHERE task = ?", [(t,) for t in task_ids]
+            )
 
     def create_task(self, task_id: str, request: dict[str, Any], ref: str | None = None, digest: str = "") -> str:
         """Record a task and return its id: the existing one if ``ref`` already names a live task."""

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hail-agent"
-version = "0.8.2"
-description = "Talk to your AI agents (Hermes, OpenClaw, Claude Code, anything) from the terminal or any MCP client, locally or over SSH."
+version = "0.9.0"
+description = "Hand a job to any AI agent (Hermes, OpenClaw, Claude Code, Codex, any CLI), here or over SSH. The result comes back, or you know why."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

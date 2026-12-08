@@ -8,14 +8,13 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 
 from . import __version__, access, commands, export, guide, jobs_inbox, render
 from .config import Agent, ConfigError, config_path, load_agents, parse_agent
 from .errors import EXIT, HailError, UsageError
 from .presets import PRESETS
-from .runner import SSH_OPTIONS, advice_enforced, remote_quote
+from .runner import advice_enforced, remote_quote, ssh_run
 from .store import default_store
 
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -116,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": export.cmd_export,
         "tui": commands.cmd_tui,
         "_task": commands.cmd_task,
+        "_hook": commands.cmd_hook,
     }
     try:
         access.enforce_cli(argv, frozenset(table))
@@ -140,12 +140,13 @@ def _help_topic(words: list[str]) -> int:
 
 def usage() -> str:
     return (
-        f"hail {__version__} - talk to your AI agents from anywhere\n\n"
+        f"hail {__version__} - hand a job to any AI agent: the result comes back, or you know why\n\n"
         '  hail <agent> "message"     ask an agent (or pipe the message on stdin)\n'
         "      [--json] [--thread T] [--mode advice|action] [--from NAME]\n"
         '  hail ask --skill S "msg"    ask the cheapest agent that has skill S\n'
         '  hail send <agent> "msg"     run in the background, prints a task id\n'
         "      [--ref R]               same R again returns the same task (safe retries)\n"
+        "      [--expect FILE]         the task fails unless the agent wrote FILE (on its machine)\n"
         "  hail status <task>          state and result of a background task\n"
         '  hail council --agents a,b [--synth c] "question"\n'
         "                              ask several agents, then one synthesizes\n"
@@ -290,7 +291,7 @@ def check(agent: Agent) -> tuple[bool, str]:
     script = f"command -v {remote_quote(program)}"
     if agent.path:
         script = "export PATH=" + ":".join(remote_quote(p) for p in agent.path) + ':"$PATH"; ' + script
-    proc, error = _ssh(agent.host, "sh -c " + shlex.quote(script))
+    proc, error = ssh_run(agent.host, "sh -c " + shlex.quote(script))
     if proc is None:
         return (False, error)
     out = proc.stdout.decode("utf-8", "replace").strip()
@@ -302,29 +303,13 @@ def check(agent: Agent) -> tuple[bool, str]:
 
 def _check_forced(host: str) -> tuple[bool, str]:
     """The server runs its own command and gets an empty message: only SSH itself is tested (255 = no connection)."""
-    proc, error = _ssh(host, "true")
+    proc, error = ssh_run(host, "true")
     if proc is None:
         return (False, error)
     if proc.returncode == SSH_FAILED:
         err = proc.stderr.decode("utf-8", "replace").strip()[-200:]
         return (False, f"{host}: ssh failed {err}".strip())
     return (True, f"{host}: ssh ok (forced command, agent not probed)")
-
-
-def _ssh(host: str, remote: str) -> tuple[subprocess.CompletedProcess[bytes] | None, str]:
-    try:
-        proc = subprocess.run(
-            ["ssh", *SSH_OPTIONS, "--", host, remote],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=30,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return (None, f"ssh {host}: timeout")
-    except OSError as exc:
-        return (None, f"cannot run ssh: {exc}")
-    return (proc, "")
 
 
 def _program(agent: Agent) -> str:

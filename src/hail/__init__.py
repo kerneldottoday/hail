@@ -1,3 +1,3 @@
-"""hail - talk to your AI agents (Hermes, OpenClaw, Claude Code, anything) from anywhere."""
+"""hail - hand a job to any AI agent, here or over SSH: the result comes back, or you know why."""
 
-__version__ = "0.8.2"
+__version__ = "0.9.0"

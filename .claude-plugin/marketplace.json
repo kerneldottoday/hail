@@ -1,6 +1,6 @@
 {
   "name": "hail",
-  "description": "hail: talk to your other AI agents (Hermes, OpenClaw, Claude Code, any CLI agent) without copy-paste.",
+  "description": "hail: hand a job to any AI agent. The result comes back, or you know why.",
   "owner": {
     "name": "kerneldottoday"
   },
@@ -8,7 +8,7 @@
     {
       "name": "hail",
       "source": "./plugin",
-      "description": "Talk to your other AI agents (Hermes, OpenClaw, Claude Code, any CLI agent) locally or over SSH."
+      "description": "Hand a job to any AI agent (Hermes, OpenClaw, Claude Code, Codex, any CLI), here or over SSH. The result comes back, or you know why."
     }
   ]
 }

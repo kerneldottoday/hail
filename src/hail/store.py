@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS tasks (
 CREATE TABLE IF NOT EXISTS task_refs (
   ref TEXT PRIMARY KEY, task TEXT NOT NULL, digest TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS task_watch (
+  task TEXT PRIMARY KEY, session TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '',
+  seen INTEGER NOT NULL DEFAULT 0, told INTEGER NOT NULL DEFAULT 0, notices INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS inbox_seen (
   agent TEXT NOT NULL, item TEXT NOT NULL, ts REAL NOT NULL, PRIMARY KEY (agent, item)
@@ -350,6 +354,8 @@ class Store(TaskStore):
             )
             db.execute(f"DELETE FROM tasks WHERE updated < ? AND status NOT IN {ACTIVE}", (cutoff,))
             db.execute("DELETE FROM task_refs WHERE task NOT IN (SELECT id FROM tasks)")
+            db.execute("DELETE FROM task_watch WHERE task NOT IN (SELECT id FROM tasks)")
+        self.forget_dead_locks()
         return removed
 
     def auto_prune(self, retention_days: int | None) -> int:

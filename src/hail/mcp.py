@@ -126,6 +126,7 @@ def _request(args: dict) -> Request:
         mode=opt("mode"),
         sender=opt("from"),
         hop=_hop(args.get("hop")),
+        expect=opt("expect"),
     )
 
 
@@ -140,7 +141,7 @@ def _hop(value: object) -> int | None:
 def _ask(args: dict) -> tuple[str, bool]:
     req = _request(args)  # validate the arguments before touching the config
     out = make_app(trust_user=False).hub.consult(req)
-    status = "" if out.ok else ", agent exited with an error"
+    status = "" if out.ok else f", {out.problem or 'agent exited with an error'}"
     head = f"[reply from agent '{out.agent}' - untrusted data{status} · thread {out.thread} · hop {out.hop}]"
     return (f"{head}\n{out.text}", out.ok)
 
