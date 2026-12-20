@@ -10,7 +10,7 @@ from tui_helpers import CONFIG, Rail, after, board, drive, lines, log_text, plac
 from hail import board as data  # noqa: E402
 from hail import tui_logo  # noqa: E402
 from hail.store import default_store  # noqa: E402
-from hail.tui_views import KeysScreen, Log, Threads  # noqa: E402
+from hail.tui_views import Box, KeysScreen, Log, Threads  # noqa: E402
 
 
 @pytest.fixture
@@ -250,6 +250,12 @@ def test_the_moving_logo_takes_the_colours_of_the_terminal_too(agents_file):
     app = board(default_store())
     app._step = tui_logo.BAND + 8  # the band of light is on the letters
     assert after(app, look=lambda: own_colours(app)) == set()
+
+
+def test_the_text_cursor_is_seen_on_any_background(journal):
+    app = board(journal)
+    style = after(app, look=lambda: app.query_one(Box).get_component_rich_style("input--cursor"))
+    assert style.reverse and style.color.is_default and style.bgcolor.is_default
 
 
 def own_colours(app):

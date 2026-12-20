@@ -23,19 +23,8 @@ from . import board, tui_keys, tui_logo, tui_state
 
 Row = tuple[str, Text]  # (id, line)
 LOG_MIN_WIDTH = 20
-_ANSI = BUILTIN_THEMES["ansi-dark"]
-THEME = replace(  # the sixteen colours of the terminal hail runs in, on its own background
-    _ANSI,
-    name="terminal",
-    primary="ansi_magenta",
-    accent="ansi_magenta",
-    variables={
-        **_ANSI.variables,
-        "input-cursor-background": "ansi_default",
-        "input-cursor-foreground": "ansi_default",
-        "input-cursor-text-style": "reverse",
-    },
-)
+# the sixteen colours of the terminal hail runs in, on its own background
+THEME = replace(BUILTIN_THEMES["ansi-dark"], name="terminal", primary="ansi_magenta", accent="ansi_magenta")
 CSS = """
 #top { height: 1; margin: 0 1; }
 #name { width: auto; color: $accent; text-style: bold; }
@@ -56,6 +45,7 @@ Threads:focus > .option-list--option-highlighted { background: ansi_bright_black
 #line { height: 1; }
 #line > Static { width: 2; color: $accent; }
 Box, Box:focus { border: none; padding: 0; height: 1; width: 1fr; background: transparent; }
+Box > .input--cursor { background: ansi_default; color: ansi_default; text-style: reverse; }
 Names { display: none; height: auto; max-height: 6; margin: 0 0 0 2; border: none; padding: 0; }
 Names { background: transparent; scrollbar-size-vertical: 1; }
 Names > .option-list--option-highlighted { background: ansi_bright_black; color: ansi_bright_white; }
