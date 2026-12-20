@@ -18,3 +18,19 @@ def test_the_band_lights_some_letters_and_rests_off_screen():
     assert any(g in style for g in tui_logo.GLOW for style in lit)
     resting = {str(s.style) for s in tui_logo.frame(tui_logo.PERIOD - 1).spans if "dim" not in str(s.style)}
     assert resting == {f"bold {tui_logo.BASE}"}
+
+
+def drawn(used, width=40, height=20):
+    return {
+        y: tui_logo.behind(y, used, width, height) for y in range(height) if tui_logo.behind(y, used, width, height)
+    }
+
+
+def test_behind_the_threads_the_whole_logo_sits_in_the_middle_of_the_empty_lines():
+    lines = drawn(used=5)
+    assert list(lines) == [10, 11, 12, 13, 14] and [text for _, text in lines.values()] == list(tui_logo.LOGO)
+    assert {column for column, _ in lines.values()} == {(40 - tui_logo.WIDTH) // 2}
+
+
+def test_without_room_for_all_of_it_there_is_no_logo():
+    assert len(drawn(used=13)) == 5 and drawn(used=14) == {} and drawn(used=50) == {} and drawn(5, width=10) == {}

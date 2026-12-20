@@ -7,14 +7,17 @@ from collections.abc import Sequence
 from typing import Any
 
 from rich.padding import Padding
+from rich.segment import Segment
+from rich.style import Style
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
+from textual.strip import Strip
 from textual.widgets import DataTable, Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
-from . import board, tui_keys, tui_state
+from . import board, tui_keys, tui_logo, tui_state
 
 Row = tuple[str, Text]  # (id, line)
 LOG_MIN_WIDTH = 20
@@ -49,6 +52,17 @@ Agents { background: transparent; }
 #empty { width: 1fr; height: 1fr; content-align: center middle; text-align: center; color: $text-muted; }
 #hints { height: 1; margin: 0 1; }
 """
+
+
+def with_logo(line: Strip, y: int, used: int, height: int) -> Strip:
+    """This line of a zone, with its part of the logo when the zone is empty there."""
+    found = tui_logo.behind(y, used, line.cell_length, height)
+    if found is None:
+        return line
+    column, letters = found
+    blank = next((s.style for s in line if s.style), Style())
+    logo = Strip([Segment(letters, blank + Style(color=tui_logo.DIM))])
+    return Strip.join([line.crop(0, column), logo, line.crop(column + logo.cell_length)])
 
 
 class Box(Input):
@@ -101,6 +115,9 @@ class Rail(Lines):
 class Threads(Lines):
     BINDINGS = [("left,h", "app.focus_rail", "Agents")]
 
+    def render_line(self, y: int) -> Strip:
+        return with_logo(super().render_line(y), y, self.option_count, self.size.height)
+
     def action_cursor_up(self) -> None:
         if not self.highlighted:  # above the first thread: the box
             self.app.query_one(Box).focus()
@@ -117,6 +134,9 @@ class Log(RichLog):
         # min_width: wrap to the zone, not to RichLog's default 78 columns
         super().__init__(id="log", wrap=True, markup=False, highlight=False, min_width=LOG_MIN_WIDTH)
         self.last_id = 0
+
+    def render_line(self, y: int) -> Strip:
+        return with_logo(super().render_line(y), y, len(self.lines), self.size.height)
 
     def restart(self) -> None:
         self.clear()

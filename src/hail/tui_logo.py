@@ -1,7 +1,7 @@
-"""The shimmering "hail" logo shown in the right pane of `hail tui` when no thread is open.
+"""The "hail" logo in `hail tui`: shimmering when there is no thread yet, dim and still behind the threads.
 
 Pure functions: ``frame(step)`` returns the logo as rich Text with a band of light that sweeps
-diagonally across it; the app calls it on a timer. No Textual import here.
+diagonally across it; the app calls it on a timer. ``behind`` gives the still one, line by line. No Textual here.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ LOGO = (
 TAGLINE = "threads between your agents"
 BASE = "#3d5f94"  # resting colour of the letters
 GLOW = ("#ffffff", "#cfe0ff", "#94b6ec", "#6d90c8")  # centre of the band outwards
+DIM = "#35496b"  # behind the threads: seen, never read before them
+MARGIN = 1  # blank lines kept above and below it
 BAND = len(GLOW)
 WIDTH = max(len(line) for line in LOGO)
 PERIOD = WIDTH + len(LOGO) + 2 * BAND + 12  # sweep across, then a short rest before the next pass
@@ -38,3 +40,15 @@ def frame(step: int) -> Text:
         out.append("\n")
     out.append("\n" + TAGLINE, style="dim")
     return out
+
+
+def behind(y: int, used: int, width: int, height: int) -> tuple[int, str] | None:
+    """(column, letters) of the still logo on line ``y`` of a zone whose first ``used`` lines hold text.
+
+    It sits in the middle of the empty lines. None: nothing on this line, or not enough room for the whole logo.
+    """
+    free = height - used
+    if free < len(LOGO) + 2 * MARGIN or width < WIDTH:
+        return None
+    row = y - used - (free - len(LOGO)) // 2
+    return ((width - WIDTH) // 2, LOGO[row]) if 0 <= row < len(LOGO) else None

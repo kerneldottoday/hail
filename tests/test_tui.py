@@ -217,3 +217,19 @@ def test_the_cursor_of_the_left_column_survives_a_rebuild_under_it(journal):
         return app.view, app.query_one(Rail).picked
 
     assert drive(app, steps) == ("agent:claude", "agent:claude")
+
+
+def test_the_logo_shows_behind_the_threads_and_the_open_one_until_text_needs_the_room(journal):
+    def drawn(zone):
+        zone = app.query_one(zone)
+        text = "\n".join(zone.render_line(y).text for y in range(zone.size.height))
+        return [line in text for line in tui_logo.LOGO]
+
+    app = board(journal)
+    assert after(app, look=lambda: drawn(Threads)) == [True] * 5
+    app = board(journal)
+    assert after(app, "down", "enter", look=lambda: drawn(Log)) == [True] * 5
+    for i in range(40):
+        journal.add(f"t-{i}", 1, "user", "hermes", "ask", "action", f"message {i}")
+    app = board(journal)
+    assert after(app, look=lambda: drawn(Threads)) == [False] * 5
