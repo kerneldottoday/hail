@@ -391,7 +391,7 @@ It opens on a box. Type, press enter: the message goes to the agent named on the
 
 - arrows move, `enter` opens, `esc` goes back, `tab` changes zone. The bottom line gives the keys that matter where you are, `?` (or `F1`) gives them all;
 - in an open thread the box is for your reply, to the agent you asked last in it; the arrows scroll;
-- the left column picks an agent (its threads, and who the box writes to), what is running, or what is to check (failed or uncertain in the last 7 days). `@name message` writes to another agent without leaving your place;
+- the left column picks an agent (its threads, and who the box writes to), what is running, or what is to check (failed or uncertain in the last 7 days). to write to another agent without leaving your place, start with `@`: the list of your agents opens, letters narrow it, the arrows choose, `enter` writes the name;
 - a green `●` in front of a thread: an agent wrote there since you last looked. Next to an agent: green when it can be reached, red when not, `○` before the first check. That check runs in the background once a minute and only looks for the program, locally or over SSH; the agent is never sent a message (`hail doctor` also tells whether it answered last time);
 - `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches), `s` stops or resumes a thread, `a` shows the agents in detail: read-only mode, today's calls against `max_calls_per_day`;
 - what an agent wrote is shown as plain text, never as markup, and indented under its name, so it cannot pass for one of your messages. It stays untrusted data.

@@ -2,6 +2,16 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.12.0 - 2026-12-20
+
+### Added
+
+- `hail tui`: type `@` and the list of your agents opens under the box; letters narrow it, the arrows choose, `enter` or `tab` writes the name, `esc` closes it
+
+### Documentation
+
+- The film on the front page shows the new screen
+
 ## 0.11.0 - 2026-12-20
 
 ### Changed

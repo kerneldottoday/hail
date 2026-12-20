@@ -60,7 +60,16 @@ Sleep 1.8s
 Escape
 Sleep 400ms
 Type "n"
-Type "@claude is the review done?"
+Sleep 400ms
+Type "@"
+Sleep 1s
+Down
+Sleep 500ms
+Down
+Sleep 700ms
+Enter
+Sleep 400ms
+Type "is the backup done?"
 Sleep 2s
 Ctrl+U
 Sleep 600ms
