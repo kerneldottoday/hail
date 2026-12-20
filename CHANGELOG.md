@@ -2,6 +2,12 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.10.1 - 2026-12-20
+
+### Fixed
+
+- Windows: a background task no longer opens a window, and closing that window no longer kills the task
+
 ## 0.10.0 - 2026-12-20
 
 ### Added
