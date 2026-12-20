@@ -2,7 +2,7 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
-## 0.11.0 - unreleased
+## 0.11.0 - 2026-12-20
 
 ### Changed
 

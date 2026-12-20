@@ -27,40 +27,40 @@ Sleep 400ms
 Enter
 Sleep 4s
 
-# move to a thread and open it
-Type "j"
+# write to the agent named on the box: a stand-in answers (docs/demo/agent.py), hail is real
+Type "how much disk space is left?"
+Sleep 600ms
+Enter
+Sleep 6.5s
+
+# the answer is there: open the thread, start a reply, leave it (nothing more is sent)
+Down
 Sleep 700ms
 Enter
 Sleep 2.5s
-
-# reply mode, then cancel (nothing is sent in the demo)
-Type "r"
-Sleep 600ms
-Type "rerun it with -vvv"
-Sleep 900ms
+Type "delete the 4 oldest"
+Sleep 1.2s
+Ctrl+U
 Escape
-Sleep 1s
+Sleep 1.2s
 
-# a new thread, then cancel
+# the left column: one agent, then what is to check
+Left
+Sleep 600ms
+Down
+Sleep 900ms
+Down
+Sleep 900ms
+Down
+Sleep 900ms
+Down
+Sleep 1.8s
+
+# another agent, without leaving the box
+Escape
+Sleep 400ms
 Type "n"
-Sleep 600ms
-Type "hermes check the feed again"
-Sleep 900ms
-Escape
-Sleep 1s
-
-# folders filter the threads
-Type "0"
-Sleep 600ms
-Type "j"
-Sleep 900ms
-Type "k"
-Sleep 600ms
-Type "1"
-Sleep 600ms
-
-# close the thread: back to the logo
-Escape
-Sleep 3.5s
-Type "q"
+Type "@claude is the review done?"
+Sleep 2s
+Ctrl+U
 Sleep 600ms
