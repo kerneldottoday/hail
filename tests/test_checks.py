@@ -265,6 +265,7 @@ def test_the_remote_command_really_runs(tmp_path, monkeypatch):
     failed = verdict("echo out; echo err >&2; exit 3")
     assert "exit 3" in failed.problem and "out" in failed.output and "err" in failed.output
     assert "could not run" in verdict("no-such-program-x").problem
+    monkeypatch.setattr(checks, "SSH_MARGIN", 1)  # macOS has no timeout(1): there, only hail's own limit stops it
     assert "did not finish" in verdict("sleep 20", check_timeout=1).problem
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "it's $HOME.md").write_text("term 2020-2026\n", encoding="utf-8")
