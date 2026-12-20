@@ -18,9 +18,10 @@ from . import board, tui_names, tui_state
 from .board import AGENT_PREFIX
 from .envelope import new_thread_id
 from .errors import HailError
+from .tui_log import Log
 from .tui_names import Names
 from .tui_screen import JOURNAL_ERRORS, BoardScreen
-from .tui_views import Agents, Box, KeysScreen, Log, Rail, Threads
+from .tui_views import Agents, Box, KeysScreen, Rail, Threads
 
 SOON = 0.8  # after sending: time for the worker to write in the journal
 

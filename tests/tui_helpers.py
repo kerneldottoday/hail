@@ -8,7 +8,8 @@ from textual.widgets import Static
 from hail.config import load_config
 from hail.errors import HailError
 from hail.tui import HailBoard
-from hail.tui_views import Box, Log, Rail, Threads
+from hail.tui_log import Log
+from hail.tui_views import Box, Rail, Threads
 
 CONFIG = """
 [agents.claude]

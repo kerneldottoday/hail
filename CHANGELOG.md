@@ -7,6 +7,7 @@ All notable changes to hail. Versions follow [semantic versioning](https://semve
 ### Added
 
 - `hail tui`: type `@` and the list of your agents opens above the line; letters narrow it, the arrows choose, `enter` or `tab` writes the name, `esc` closes it
+- `hail tui`: select text in an open thread with the mouse, `ctrl+c` copies it as it was written: a command the screen had to fold comes out in one piece, without the indent
 - `hail tui`: the logo, dim, in the empty space behind the threads
 
 ### Changed

@@ -18,9 +18,10 @@ from .board import AGENT_PREFIX
 from .config import Config
 from .store import Store
 from .tui_data import Feed
+from .tui_log import Log
 from .tui_names import Names
 from .tui_probe import Probe, Prober
-from .tui_views import CSS, THEME, Agents, Box, Log, Rail, Row, Threads
+from .tui_views import CSS, THEME, Agents, Box, Label, Rail, Row, Threads
 
 Submit = Callable[[str, str, str], str]  # (agent, thread, message) -> task id
 REFRESH_SECONDS = 3.0
@@ -60,7 +61,7 @@ class BoardScreen(App[None]):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="top"):
-            yield Static("hail", id="name")
+            yield Label("hail", id="name")
             yield Static("", id="status")
         with Horizontal(id="body"):
             yield Rail()
@@ -68,7 +69,7 @@ class BoardScreen(App[None]):
                 with Vertical(id="ask"):
                     yield Names()
                     with Horizontal(id="line"):
-                        yield Static("❯ ")
+                        yield Label("❯ ")
                         yield Box(placeholder="Type a message…")
                 with Vertical(id="content"):
                     yield Threads()
@@ -76,7 +77,7 @@ class BoardScreen(App[None]):
                     yield Static("", id="note")
                     yield Agents()
                     yield Static("", id="empty")
-        yield Static("", id="hints")
+        yield Label("", id="hints")
 
     def on_mount(self) -> None:
         self.query_one(Rail).styles.width = tui_state.rail_width(tuple(self.config.agents))
@@ -228,6 +229,16 @@ class BoardScreen(App[None]):
         status.update(Text(text, no_wrap=True, overflow="ellipsis"))
         status.set_class(wrong, "wrong")
         self._said_at = time.time() if text else 0.0
+
+    # the mouse: text selected in a thread, copied by ctrl+c ---------------------------------------
+
+    def on_text_selected(self) -> None:
+        if self.screen.get_selected_text():
+            self._say("ctrl+c copies the selected text")
+
+    def copy_to_clipboard(self, text: str) -> None:
+        super().copy_to_clipboard(text)
+        self._say("copied")
 
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:
         self._name_box()

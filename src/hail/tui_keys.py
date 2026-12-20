@@ -43,6 +43,7 @@ HELP: tuple[tuple[str, Keys], ...] = (
             ("s", "Stop or resume"),
             ("a", "Agents in detail"),
             ("g", "Refresh now"),
+            ("mouse", "Select text, ctrl+c copies it"),
         ),
     ),
     (

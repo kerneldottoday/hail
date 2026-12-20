@@ -12,7 +12,8 @@ from tui_helpers import CONFIG, Rail, after, board, drive, lines, log_text, plac
 
 from hail import cli, commands, tui_state  # noqa: E402
 from hail.store import default_store  # noqa: E402
-from hail.tui_views import Agents, Log, Threads  # noqa: E402
+from hail.tui_log import Log  # noqa: E402
+from hail.tui_views import Agents, Threads  # noqa: E402
 
 
 @pytest.fixture

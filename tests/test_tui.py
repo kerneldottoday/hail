@@ -10,7 +10,8 @@ from tui_helpers import CONFIG, Rail, after, board, drive, lines, log_text, plac
 from hail import board as data  # noqa: E402
 from hail import tui_logo  # noqa: E402
 from hail.store import default_store  # noqa: E402
-from hail.tui_views import Box, KeysScreen, Log, Threads  # noqa: E402
+from hail.tui_log import Log  # noqa: E402
+from hail.tui_views import Box, KeysScreen, Threads  # noqa: E402
 
 
 @pytest.fixture

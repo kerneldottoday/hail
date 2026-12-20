@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from typing import Any
 
-from rich.padding import Padding
 from rich.segment import Segment
 from rich.style import Style
 from rich.text import Text
@@ -16,15 +13,22 @@ from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
 from textual.strip import Strip
 from textual.theme import BUILTIN_THEMES
-from textual.widgets import DataTable, Input, OptionList, RichLog, Static
+from textual.widgets import DataTable, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
-from . import board, tui_keys, tui_logo, tui_state
+from . import board, tui_keys, tui_logo
 
 Row = tuple[str, Text]  # (id, line)
-LOG_MIN_WIDTH = 20
 # the sixteen colours of the terminal hail runs in, on its own background
-THEME = replace(BUILTIN_THEMES["ansi-dark"], name="terminal", primary="ansi_magenta", accent="ansi_magenta")
+_ANSI = BUILTIN_THEMES["ansi-dark"]
+_SELECTED = {"selection-background": "ansi_bright_black", "selection-foreground": "ansi_bright_white"}
+THEME = replace(
+    _ANSI,
+    name="terminal",
+    primary="ansi_magenta",
+    accent="ansi_magenta",
+    variables={**_ANSI.variables, **{f"{zone}-{k}": v for zone in ("screen", "input") for k, v in _SELECTED.items()}},
+)
 CSS = """
 #top { height: 1; margin: 0 1; }
 #name { width: auto; color: $accent; text-style: bold; }
@@ -137,33 +141,10 @@ class Threads(Lines):
             move()
 
 
-class Log(RichLog):
-    """The open thread. Agent text is plain text, indented under the line that says who wrote it."""
+class Label(Static):
+    """Text of the screen itself: left out when the mouse selects."""
 
-    BINDINGS = [("j", "scroll_down", "Down"), ("k", "scroll_up", "Up"), ("left,h", "app.focus_rail", "Agents")]
-
-    def __init__(self) -> None:
-        # min_width: wrap to the zone, not to RichLog's default 78 columns
-        super().__init__(id="log", wrap=True, markup=False, highlight=False, min_width=LOG_MIN_WIDTH)
-        self.last_id = 0
-
-    def render_line(self, y: int) -> Strip:
-        return with_logo(super().render_line(y), y, len(self.lines), self.size.height)
-
-    def restart(self) -> None:
-        self.clear()
-        self.last_id = 0
-
-    def add(self, lines: Sequence[board.Line], width: int) -> None:
-        now = time.time()
-        for line in lines:
-            self.write(tui_state.message_head(line, now), width=width)
-            self.write(Padding(Text(line.text.strip()), (0, 0, 1, 2)), width=width)
-            self.last_id = line.id
-
-    def scroll_end(self, *args: Any, **options: Any) -> None:
-        """Forced: Textual drops a scroll asked while the scrollbar is not there yet, so a thread stayed at its top."""
-        super().scroll_end(*args, **{**options, "force": True})
+    ALLOW_SELECT = False
 
 
 class Agents(DataTable[Text]):
