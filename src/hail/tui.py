@@ -1,6 +1,6 @@
 """`hail tui`: write to your agents and read their answers on one screen (needs the 'tui' extra: Textual).
 
-It opens on a box: type, press enter, the message goes to the agent named on the box. Left: what to show (every
+It opens on a box at the bottom: type, press enter, the message goes to the agent named on it. Left: what to show (every
 thread, one agent, what runs, what went wrong). Right: the threads, newest first, or the open one. The bottom
 line gives the keys that matter where you are, `?` gives them all.
 
@@ -55,17 +55,22 @@ class HailBoard(BoardScreen):
     def action_box_down(self) -> None:
         if self.query_one(Names).display:
             self.query_one(Names).action_cursor_down()
-        elif self.current:
-            self.query_one(Log).scroll_relative(y=1, animate=False)
-        elif self.query_one(Threads).display:
-            self.query_one(Threads).action_first()
-            self.query_one(Threads).focus()
+        else:
+            self._leave_box(1)
 
     def action_box_up(self) -> None:
         if self.query_one(Names).display:
             self.query_one(Names).action_cursor_up()
-        elif self.current:
-            self.query_one(Log).scroll_relative(y=-1, animate=False)
+        else:
+            self._leave_box(-1)
+
+    def _leave_box(self, step: int) -> None:
+        """Scroll the open thread, or go to the newest one: up or down, it is the one you want."""
+        if self.current:
+            self.query_one(Log).scroll_relative(y=step, animate=False)
+        elif self.query_one(Threads).display:
+            self.query_one(Threads).action_first()
+            self.query_one(Threads).focus()
 
     def action_box_tab(self) -> None:
         if self.query_one(Names).display:

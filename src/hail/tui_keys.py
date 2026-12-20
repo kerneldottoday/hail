@@ -7,7 +7,7 @@ from rich.text import Text
 Keys = tuple[tuple[str, str], ...]
 
 HINTS: dict[str, Keys] = {
-    "ask": (("↵", "Send"), ("↓", "Threads"), ("tab", "Switch"), ("F1", "Keys"), ("ctrl+q", "Quit")),
+    "ask": (("↵", "Send"), ("↑", "Threads"), ("tab", "Switch"), ("F1", "Keys"), ("ctrl+q", "Quit")),
     "reply": (("↵", "Send"), ("↑↓", "Scroll"), ("esc", "Back"), ("F1", "Keys"), ("ctrl+q", "Quit")),
     "names": (("↑↓", "Choose"), ("↵", "Pick"), ("esc", "Close")),
     "search": (("↵", "Search"), ("esc", "Cancel")),

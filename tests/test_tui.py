@@ -67,10 +67,30 @@ def test_it_also_works_in_a_small_terminal(journal):
 def test_arrows_go_from_the_box_to_the_threads_and_back(journal):
     app = board(journal)
     places = []
-    for keys in (["down"], ["down", "up"], ["left"], ["left", "right"], ["down", "left"], ["tab"]):
+    for keys in (
+        ["up"],
+        ["up", "down", "down"],
+        ["up", "up"],
+        ["left"],
+        ["left", "right"],
+        ["up", "left"],
+        ["tab"],
+        ["tab", "tab"],
+    ):
         app = board(journal)
         places.append(after(app, *keys, look=lambda app=app: place(app)))
-    assert places == ["Threads", "Box", "Rail", "Threads", "Rail", "Threads"]
+    assert places == ["Threads", "Box", "Box", "Rail", "Threads", "Rail", "Rail", "Threads"]  # past either end: the box
+
+
+def test_the_box_is_at_the_bottom_and_up_goes_to_the_newest_thread(journal):
+    app = board(journal)
+    content, box, hints = after(app, look=lambda: [app.query_one(z).region for z in ("#content", "#ask", "#hints")])
+    assert content.bottom <= box.y and box.bottom <= hints.y
+    app = board(journal)
+    assert after(app, "up", look=lambda: app.query_one(Threads).picked) == "t-b"
+    app = board(journal)
+    names, line = after(app, "=@", look=lambda: [app.query_one(z).region for z in ("Names", "#line")])
+    assert names.height == 2 and names.bottom == line.y  # the list opens upwards, the line does not move
 
 
 def test_left_in_a_text_moves_the_cursor_not_the_focus(journal):
@@ -114,7 +134,7 @@ def test_the_bottom_line_follows_the_place(journal):
 
     assert "Send" in hints() and "Threads" in hints() and "Open" in hints("down")
     assert "Write" in hints("left") and "Back" in hints("down", "enter")
-    assert "Stop" in hints("down", "enter", "tab") and "Cancel" in hints("escape", "slash")
+    assert "Stop" in hints("down", "enter", "shift+tab") and "Cancel" in hints("escape", "slash")
 
 
 def test_a_long_thread_opens_on_its_end_even_before_the_scrollbar_is_there(journal):

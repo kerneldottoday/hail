@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -41,7 +41,7 @@ Threads > .option-list--option-highlighted { background: transparent; color: $te
 Threads:focus > .option-list--option-highlighted { background: ansi_bright_black; color: ansi_bright_white; }
 #ask, #content { border: round ansi_bright_black; border-title-color: ansi_default; padding: 0 1; }
 #ask:focus-within, #content:focus-within { border: round $accent; border-title-color: $accent; }
-#ask { height: auto; }
+#ask { dock: bottom; height: auto; }
 #line { height: 1; }
 #line > Static { width: 2; color: $accent; }
 Box, Box:focus { border: none; padding: 0; height: 1; width: 1fr; background: transparent; }
@@ -71,7 +71,7 @@ def with_logo(line: Strip, y: int, used: int, height: int) -> Strip:
 
 
 class Box(Input):
-    """Where everything is typed. The arrows leave it: up and down at any time, left when nothing is before."""
+    """The bottom line, where everything is typed. The arrows leave it: up and down always, left at its start."""
 
     BINDINGS = [("down", "app.box_down", "Down"), ("up", "app.box_up", "Up"), ("tab", "app.box_tab", "Pick")]
 
@@ -124,10 +124,17 @@ class Threads(Lines):
         return with_logo(super().render_line(y), y, self.option_count, self.size.height)
 
     def action_cursor_up(self) -> None:
-        if not self.highlighted:  # above the first thread: the box
+        self._move_or_leave(0, super().action_cursor_up)
+
+    def action_cursor_down(self) -> None:
+        self._move_or_leave(self.option_count - 1, super().action_cursor_down)
+
+    def _move_or_leave(self, edge: int, move: Callable[[], None]) -> None:
+        """Past either end of the list: the box."""
+        if self.highlighted in (None, edge):
             self.app.query_one(Box).focus()
         else:
-            super().action_cursor_up()
+            move()
 
 
 class Log(RichLog):

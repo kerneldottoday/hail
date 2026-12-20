@@ -378,9 +378,9 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 
 `uv tool install 'hail-agent[tui]'` adds [Textual](https://textual.textualize.io) (hail itself stays dependency-free), then `hail tui`:
 
-![hail tui: a box to write to an agent, the threads below, the open one with its answer](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/tui.gif)
+![hail tui: the threads, the open one with its answer, and the box to write to an agent at the bottom](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/tui.gif)
 
-It opens on a box. Type, press enter: the message goes to the agent named on the box, as a background task, so the screen never waits. The thread shows up below at once, and so does its answer:
+It opens on a box at the bottom. Type, press enter: the message goes to the agent named on the box, as a background task, so the screen never waits. The thread shows up above at once, and so does its answer:
 
 | mark | the thread |
 | --- | --- |

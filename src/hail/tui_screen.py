@@ -66,10 +66,10 @@ class BoardScreen(App[None]):
             yield Rail()
             with Vertical():
                 with Vertical(id="ask"):
+                    yield Names()
                     with Horizontal(id="line"):
                         yield Static("❯ ")
                         yield Box(placeholder="Type a message…")
-                    yield Names()
                 with Vertical(id="content"):
                     yield Threads()
                     yield Log()
@@ -186,7 +186,7 @@ class BoardScreen(App[None]):
         return f"{'Latest' if self.view == board.ALL else tui_state.LABELS[self.view]} ({count})"
 
     def _suggest(self) -> None:
-        """Under the box: the agents that `@…` can mean, while a name is being typed."""
+        """Above the line: the agents that `@…` can mean, while a name is being typed."""
         box, names = self.query_one(Box), self.query_one(Names)
         shut = self._searching or self._names_shut or not box.has_focus
         part = None if shut else tui_names.name_part(box.value, box.cursor_position)

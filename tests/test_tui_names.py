@@ -1,4 +1,4 @@
-"""`hail tui`: `@` opens the list of agents under the box."""
+"""`hail tui`: `@` opens the list of agents above the line."""
 
 import pytest
 
@@ -122,10 +122,10 @@ def test_the_list_is_there_in_a_reply_but_not_in_a_search(journal):
 
 def test_leaving_the_box_closes_the_list_and_tab_still_changes_zone_without_it(journal):
     app = board(journal)
-    assert after(app, "=hello", "tab", look=lambda: place(app)) == "Threads"
+    assert after(app, "=hello", "tab", look=lambda: place(app)) == "Rail"
     app = board(journal)
     shown = after(app, "=@h", "escape", "tab", look=lambda: (place(app), listed(app), typed(app)))
-    assert shown == ("Threads", [], "@h")
+    assert shown == ("Rail", [], "@h")
 
 
 def test_the_bottom_line_gives_the_keys_of_the_list(journal):

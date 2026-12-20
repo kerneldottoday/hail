@@ -12,7 +12,7 @@ from .tui_views import Lines
 
 
 class Names(Lines):
-    """The agents on offer under the box. The box keeps the focus: it hands the arrows over while this is open."""
+    """The agents on offer, above the line. The box keeps the focus: it hands the arrows over while this is open."""
 
     can_focus = False
 
