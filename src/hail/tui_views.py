@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from typing import Any
 
 from rich.padding import Padding
 from rich.text import Text
@@ -123,6 +124,10 @@ class Log(RichLog):
             self.write(tui_state.message_head(line, now), width=width)
             self.write(Padding(Text(line.text.strip()), (0, 0, 1, 2)), width=width)
             self.last_id = line.id
+
+    def scroll_end(self, *args: Any, **options: Any) -> None:
+        """Forced: Textual drops a scroll asked while the scrollbar is not there yet, so a thread stayed at its top."""
+        super().scroll_end(*args, **{**options, "force": True})
 
 
 class Agents(DataTable[Text]):

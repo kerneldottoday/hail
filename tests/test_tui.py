@@ -117,6 +117,24 @@ def test_the_bottom_line_follows_the_place(journal):
     assert "Stop" in hints("down", "enter", "tab") and "Cancel" in hints("escape", "slash")
 
 
+def test_a_long_thread_opens_on_its_end_even_before_the_scrollbar_is_there(journal):
+    """Textual refuses to scroll a zone whose scrollbar is not shown yet: one opening in ten stayed at the top."""
+    journal.add("t-b", 1, "claude", "user", "reply", "action", "\n".join(f"line {i}" for i in range(80)))
+    app = board(journal)
+
+    async def steps(pilot):
+        await pilot.press("down", "enter")
+        await pilot.pause(0.2)
+        log = app.query_one(Log)
+        log.scroll_to(y=0, animate=False, force=True, immediate=True)
+        log.show_vertical_scrollbar = False
+        log.scroll_end(animate=False, immediate=True)
+        return log.scroll_y, log.max_scroll_y
+
+    at, end = drive(app, steps, size=(100, 20))
+    assert at == end > 0
+
+
 def test_arrows_in_the_box_scroll_the_open_thread(journal):
     journal.add("t-b", 1, "claude", "user", "reply", "action", "\n".join(f"line {i}" for i in range(80)))
     app = board(journal)
