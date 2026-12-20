@@ -115,7 +115,8 @@ def test_the_daily_cap_counts_aliases_and_real_name_together(agents_file, fake_r
 def test_telegram_and_tui_accept_aliases(two):
     app = make_app()
     assert "piclaw" in app.config.names()
-    assert tui_state.new_target("piclaw hello", "", tuple(app.config.names())) == ("piclaw", "hello")
+    name, message = tui_state.address("@piclaw hello", None)
+    assert (app.config.resolve(name), message) == ("pi5claw", "hello")
 
 
 # agents learn them ---------------------------------------------------------------------------------

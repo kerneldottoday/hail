@@ -2,6 +2,18 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.11.0 - unreleased
+
+### Changed
+
+- `hail tui` is a new, simpler screen: it opens on a box, type and press enter to write to an agent; the threads are below with where each one stands (running, answered, failed, uncertain), and the keys that matter are always at the bottom. The former keys still work, except `2` (the thread now takes the place of the list) and the first word as the agent's name, which is now `@name`
+
+### Fixed
+
+- `hail tui`: a thread whose background worker died no longer looks busy until the time limit, and it says why
+- `hail tui`: a message that could not go stays in the box, and quitting warns once about one that was not sent
+- `hail tui`: old threads no longer come back as unread after a search
+
 ## 0.10.1 - 2026-12-20
 
 ### Fixed

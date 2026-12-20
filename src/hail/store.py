@@ -14,7 +14,7 @@ from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from .errors import LaterReason
 from .redact import redact
@@ -66,6 +66,16 @@ class Message:
     kind: str  # ask | reply | error | uncertain | refused | human
     mode: str
     text: str
+
+
+class Event(NamedTuple):
+    """A message without its text."""
+
+    id: int
+    kind: str
+    sender: str
+    recipient: str
+    ts: float
 
 
 @dataclass(frozen=True)
@@ -196,19 +206,36 @@ class Store(TaskStore):
     def thread(self, thread: str, after: int = 0) -> tuple[Message, ...]:
         return self._messages("WHERE thread = ? AND id > ? ORDER BY id", (thread, after))
 
-    def participants(self, threads: tuple[str, ...]) -> dict[str, set[str]]:
-        """Who sent or received something in each thread, in one query."""
-        found: dict[str, set[str]] = {t: set() for t in threads}
-        if not threads:
-            return found
-        marks = ",".join("?" * len(threads))
+    def outline(self, threads: Collection[str]) -> dict[str, tuple[Event, ...]]:
+        """Who did what and when in each thread, oldest first, without the texts."""
+        found: dict[str, list[Event]] = {t: [] for t in threads}
+        marks = ",".join("?" * len(found))
         with self._db() as db:
             rows = db.execute(
-                f"SELECT DISTINCT thread, sender, recipient FROM messages WHERE thread IN ({marks})", threads
+                f"SELECT thread, id, kind, sender, recipient, ts FROM messages WHERE thread IN ({marks}) ORDER BY id",
+                tuple(found),
             ).fetchall()
-        for thread, sender, recipient in rows:
-            found[thread].update(n for n in (sender, recipient) if n)
-        return found
+        for thread, *event in rows:
+            found[thread].append(Event(*event))
+        return {thread: tuple(events) for thread, events in found.items()}
+
+    def opening_words(self, message_ids: Collection[int], size: int = 200) -> dict[int, str]:
+        """The start of each of these messages."""
+        marks = ",".join("?" * len(message_ids))
+        with self._db() as db:
+            rows = db.execute(
+                f"SELECT id, SUBSTR(text, 1, ?) FROM messages WHERE id IN ({marks})", (size, *message_ids)
+            ).fetchall()
+        return {int(r[0]): str(r[1]) for r in rows}
+
+    def asked_by(self, sender: str, limit: int = 20) -> tuple[str, ...]:
+        """Who this sender asked last, most recent first."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT recipient FROM messages WHERE kind = 'ask' AND sender = ? ORDER BY id DESC LIMIT ?",
+                (sender, limit),
+            ).fetchall()
+        return tuple(str(r[0]) for r in rows)
 
     def recent(self, limit: int, grep: str | None = None) -> tuple[Message, ...]:
         where, args = ("WHERE text LIKE ?", (f"%{grep}%",)) if grep else ("", ())

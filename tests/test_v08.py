@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from hail import board, cli, export, tui_state
+from hail import board, cli, export
 from hail.config import load_config
 from hail.store import default_store
 
@@ -53,7 +53,7 @@ def test_search_takes_percent_and_underscore_literally(journal):
 def test_board_rows_follow_the_search_and_keep_the_open_thread(journal):
     found, _ = journal.matching_threads("scraper")
     rows = board.thread_rows(journal, 50, keep="t-b", among=found)
-    assert [r.thread for r in rows] == ["t-a", "t-b"]
+    assert [r.thread for r in rows] == ["t-b", "t-a"]  # newest first, the open one included
 
 
 # waiting asks ------------------------------------------------------------------------------------
@@ -78,40 +78,10 @@ def test_an_answer_from_another_agent_does_not_count(journal):
     assert "claude" in board.pending(journal, load_config(), time.time()).agents
 
 
-def test_rows_and_flags_show_the_waiting_thread(journal):
+def test_rows_show_the_waiting_thread(journal):
     pending = board.pending(journal, load_config(), time.time())
     rows = {r.thread: r for r in board.thread_rows(journal, 50, waiting=pending.threads)}
-    assert rows["t-b"].waiting and not rows["t-a"].waiting
-    assert tui_state.flag(rows["t-b"], {"t-b": 0}) == tui_state.BUSY
-    stopped = board.ThreadRow("t-x", "", 1, True, "", 0.0, 1, waiting=True)
-    assert tui_state.flag(stopped, {}) == f"{tui_state.UNREAD} {tui_state.BUSY} {tui_state.STOP}"
-
-
-# new thread target ------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("folder", "text", "expected"),
-    [
-        ("agent:hermes", "is it up?", ("hermes", "is it up?")),
-        ("all", "hermes is it up?", ("hermes", "is it up?")),
-        ("today", "  claude   review  ", ("claude", "review")),
-        ("all", "nobody hi", None),
-        ("all", "hermes", None),
-        ("agent:ghost", "hi", None),  # an agent seen in the journal but not in the agents file
-        ("agent:ghost", "hermes hi", ("hermes", "hi")),  # ...whose folder still takes "<agent> <message>"
-        ("agent:hermes", "   ", None),
-    ],
-)
-def test_new_thread_target(folder, text, expected):
-    assert tui_state.new_target(text, folder, ("claude", "hermes")) == expected
-
-
-def test_agent_mark_combines_reachability_and_work():
-    assert tui_state.agent_mark(True, False) == (tui_state.UP, "green")
-    assert tui_state.agent_mark(False, False) == (tui_state.UP, "red")
-    assert tui_state.agent_mark(None, False) == (tui_state.UNKNOWN, "dim")
-    assert tui_state.agent_mark(True, True) == (f"{tui_state.UP} {tui_state.BUSY}", "green")
+    assert rows["t-b"].state == board.RUNNING and rows["t-a"].state != board.RUNNING
 
 
 # export ----------------------------------------------------------------------------------------------------

@@ -378,17 +378,23 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 
 `uv tool install 'hail-agent[tui]'` adds [Textual](https://textual.textualize.io) (hail itself stays dependency-free), then `hail tui`:
 
-![hail tui: folders, threads and the open thread in three panes](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/tui.gif)
+![hail tui: a box to write to an agent, the threads below, the open one with its answer](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/tui.gif)
 
-- three numbered panes: **[0] folders** (All, one per agent, Stopped, Today) filter **[1] the threads**, newest first, with who took part; **[2]** shows the open thread message by message, or the hail logo when none is open (agent text is shown as plain, untrusted text, never as markup);
-- a green `●` marks a thread that got agent messages since you last saw it (your own messages do not count);
-- `⟳` marks a thread waiting for an answer, and the agent working on it (asked from any terminal, MCP, Telegram or a background task, from the moment the ask is written to the journal; an ask with no answer stops counting once the agent's `timeout`, or `task_timeout` for a background task, has passed by a minute);
-- next to each agent, a dot says whether it is reachable: green yes, red no, `·` not checked yet. The check only looks for the program, locally or over SSH (the agent is never sent a message); `hail doctor` also tells whether it answered last time, in the background once a minute, so a slow SSH never freezes the screen;
-- `h`/`l` or `0`/`1`/`2` change pane, `j`/`k` move, `enter` opens a thread and `esc` closes it;
-- `n` starts a new thread: in an agent's folder, type the message; anywhere else, type the agent's name first (`hermes is the scraper up?`). It goes as a background task and the new thread opens at once;
-- `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches) and [1] shows the matches, new ones included as they arrive; `esc` clears the search, an empty search shows everything again;
-- `r` (or `i`) replies to the agent asked last in the thread: the status bar switches from `NORMAL` to `INSERT`, and the reply goes as a background task, so the screen never waits;
-- `s` stops or resumes the thread, `a` shows the agents with their read-only mode, today's calls against `max_calls_per_day` and the reachability dot, `g` refreshes (it also refreshes every 3 s), `q` quits.
+It opens on a box. Type, press enter: the message goes to the agent named on the box, as a background task, so the screen never waits. The thread shows up below at once, and so does its answer:
+
+| mark | the thread |
+| --- | --- |
+| `⟳` | is waiting for an answer |
+| `✓` | was answered |
+| `✗` | failed (the agent, a missing file, a check, a refusal) |
+| `?` | is uncertain: no answer came back, the work may have been done |
+
+- arrows move, `enter` opens, `esc` goes back, `tab` changes zone. The bottom line gives the keys that matter where you are, `?` (or `F1`) gives them all;
+- in an open thread the box is for your reply, to the agent you asked last in it; the arrows scroll;
+- the left column picks an agent (its threads, and who the box writes to), what is running, or what is to check (failed or uncertain in the last 7 days). `@name message` writes to another agent without leaving your place;
+- a green `●` in front of a thread: an agent wrote there since you last looked. Next to an agent: green when it can be reached, red when not, `○` before the first check. That check runs in the background once a minute and only looks for the program, locally or over SSH; the agent is never sent a message (`hail doctor` also tells whether it answered last time);
+- `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches), `s` stops or resumes a thread, `a` shows the agents in detail: read-only mode, today's calls against `max_calls_per_day`;
+- what an agent wrote is shown as plain text, never as markup, and indented under its name, so it cannot pass for one of your messages. It stays untrusted data.
 
 The demo above runs on a made-up journal: `vhs docs/demo/tui.tape` records it again.
 

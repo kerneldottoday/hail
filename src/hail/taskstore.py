@@ -203,11 +203,18 @@ class TaskStore:
             return cur.rowcount == 1
 
     def get_task(self, task_id: str) -> Task | None:
-        row = self._one(
-            "SELECT t.id, t.status, t.request, t.result, t.error, t.created, t.updated, r.ref "
-            "FROM tasks t LEFT JOIN task_refs r ON r.task = t.id WHERE t.id = ?",
-            (task_id,),
-        )
-        if not row:
-            return None
-        return Task(row[0], row[1], json.loads(row[2]), row[3], row[4], row[5], row[6], row[7])
+        found = self._tasks("WHERE t.id = ?", (task_id,))
+        return found[0] if found else None
+
+    def recent_tasks(self, since: float, limit: int = 200) -> tuple[Task, ...]:
+        """Background tasks created since ``since``, newest first."""
+        return self._tasks("WHERE t.created >= ? ORDER BY t.created DESC, t.rowid DESC LIMIT ?", (since, limit))
+
+    def _tasks(self, tail: str, args: tuple[Any, ...]) -> tuple[Task, ...]:
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT t.id, t.status, t.request, t.result, t.error, t.created, t.updated, r.ref "
+                f"FROM tasks t LEFT JOIN task_refs r ON r.task = t.id {tail}",
+                args,
+            ).fetchall()
+        return tuple(Task(r[0], r[1], json.loads(r[2]), *r[3:]) for r in rows)
