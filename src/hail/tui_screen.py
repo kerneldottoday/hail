@@ -13,11 +13,12 @@ from textual.containers import Horizontal, Vertical
 from textual.content import Content
 from textual.widgets import Static
 
-from . import board, tui_keys, tui_logo, tui_state
+from . import board, tui_keys, tui_logo, tui_names, tui_state
 from .board import AGENT_PREFIX
 from .config import Config
 from .store import Store
 from .tui_data import Feed
+from .tui_names import Names
 from .tui_probe import Probe, Prober
 from .tui_views import CSS, Agents, Box, Log, Rail, Row, Threads
 
@@ -47,6 +48,7 @@ class BoardScreen(App[None]):
         self._reply_to: str | None = None  # fixed when the thread is opened, whatever happens in it meanwhile
         self._searching = False
         self._show_agents = False
+        self._names_shut = False  # escape closed the list of names, until the next letter
         self._drafts: dict[str, str] = {}  # text left in the box, by thread ("" = a new message)
         self._reach: dict[str, bool] = {}  # agent -> reachable, from the last background check
         self._prober = Prober(probe, self._deliver) if probe is not None else None
@@ -61,9 +63,11 @@ class BoardScreen(App[None]):
         with Horizontal(id="body"):
             yield Rail()
             with Vertical():
-                with Horizontal(id="ask"):
-                    yield Static("❯ ")
-                    yield Box(placeholder="Type a message…")
+                with Vertical(id="ask"):
+                    with Horizontal(id="line"):
+                        yield Static("❯ ")
+                        yield Box(placeholder="Type a message…")
+                    yield Names()
                 with Vertical(id="content"):
                     yield Threads()
                     yield Log()
@@ -179,14 +183,26 @@ class BoardScreen(App[None]):
             return f"{self.view[len(AGENT_PREFIX) :]} ({count})"
         return f"{'Latest' if self.view == board.ALL else tui_state.LABELS[self.view]} ({count})"
 
+    def _suggest(self) -> None:
+        """Under the box: the agents that `@…` can mean, while a name is being typed."""
+        box, names = self.query_one(Box), self.query_one(Names)
+        shut = self._searching or self._names_shut or not box.has_focus
+        part = None if shut else tui_names.name_part(box.value, box.cursor_position)
+        found = () if part is None else tui_names.matches(part, self.config.agents)
+        agents = self.config.agents
+        names.fill([(n, tui_names.name_line(n, agents[n].aliases, self._reach.get(n))) for n in found], names.picked)
+        names.display = bool(found)
+
     def _name_box(self) -> None:
         """The title of the box always says where enter will send the text."""
-        ask = self.query_one("#ask")
+        self._suggest()
+        self._hint()
+        ask, names = self.query_one("#ask"), self.query_one(Names)
         if self._searching:
             ask.border_title = "Search"
             return
         name, _ = tui_state.address(self.query_one(Box).value, self._reply_to if self.current else self.agent)
-        known = self._resolve(name)
+        known = names.picked if names.display else self._resolve(name)
         if known:
             ask.border_title = Content(f"{'Reply to' if self.current else 'Ask'} {known}")
         elif name:
@@ -212,12 +228,13 @@ class BoardScreen(App[None]):
         self._said_at = time.time() if text else 0.0
 
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:
-        self._hint()
+        self._name_box()
 
     def _hint(self) -> None:
         here = self.focused
         if isinstance(here, Box):
             context = "search" if self._searching else ("reply" if self.current else "ask")
+            context = "names" if self.query_one(Names).display else context
         else:
             places = ((Rail, "rail"), (Log, "log"), (Agents, "agents"))
             context = next((name for kind, name in places if isinstance(here, kind)), "list")

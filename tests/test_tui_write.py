@@ -43,7 +43,7 @@ def test_at_name_sends_to_that_agent_and_the_box_says_so_while_typing(journal):
 
 
 @pytest.mark.parametrize(
-    ("text", "why"), [("@nobody hi", "no agent nobody"), ("@hermes", "after @hermes"), ("hi", "too many tasks")]
+    ("text", "why"), [("@nobody hi", "no agent nobody"), ("@hermes ", "after @hermes"), ("hi", "too many tasks")]
 )
 def test_what_cannot_go_stays_in_the_box(journal, text, why):
     sent: list = []

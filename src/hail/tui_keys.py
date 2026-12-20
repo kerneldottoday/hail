@@ -9,6 +9,7 @@ Keys = tuple[tuple[str, str], ...]
 HINTS: dict[str, Keys] = {
     "ask": (("↵", "Send"), ("↓", "Threads"), ("tab", "Switch"), ("F1", "Keys"), ("ctrl+q", "Quit")),
     "reply": (("↵", "Send"), ("↑↓", "Scroll"), ("esc", "Back"), ("F1", "Keys"), ("ctrl+q", "Quit")),
+    "names": (("↑↓", "Choose"), ("↵", "Pick"), ("esc", "Close")),
     "search": (("↵", "Search"), ("esc", "Cancel")),
     "rail": (("↑↓", "Choose"), ("↵", "Write"), ("→", "Threads"), ("/", "Search"), ("?", "Keys"), ("q", "Quit")),
     "list": (("↑↓", "Move"), ("↵", "Open"), ("←", "Agents"), ("/", "Search"), ("?", "Keys"), ("q", "Quit")),
@@ -32,7 +33,7 @@ HELP: tuple[tuple[str, Keys], ...] = (
         (
             ("n", "New message"),
             ("r", "Reply in the thread"),
-            ("@name …", "Send to that agent"),
+            ("@", "Pick another agent"),
         ),
     ),
     (

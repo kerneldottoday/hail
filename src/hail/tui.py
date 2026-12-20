@@ -14,10 +14,11 @@ from __future__ import annotations
 from textual import on
 from textual.widgets import Input, OptionList
 
-from . import board, tui_state
+from . import board, tui_names, tui_state
 from .board import AGENT_PREFIX
 from .envelope import new_thread_id
 from .errors import HailError
+from .tui_names import Names
 from .tui_screen import JOURNAL_ERRORS, BoardScreen
 from .tui_views import Agents, Box, KeysScreen, Log, Rail, Threads
 
@@ -52,15 +53,25 @@ class HailBoard(BoardScreen):
         self.query_one(Box).focus()
 
     def action_box_down(self) -> None:
-        if self.current:
+        if self.query_one(Names).display:
+            self.query_one(Names).action_cursor_down()
+        elif self.current:
             self.query_one(Log).scroll_relative(y=1, animate=False)
         elif self.query_one(Threads).display:
             self.query_one(Threads).action_first()
             self.query_one(Threads).focus()
 
     def action_box_up(self) -> None:
-        if self.current:
+        if self.query_one(Names).display:
+            self.query_one(Names).action_cursor_up()
+        elif self.current:
             self.query_one(Log).scroll_relative(y=-1, animate=False)
+
+    def action_box_tab(self) -> None:
+        if self.query_one(Names).display:
+            self._pick_name()
+        else:
+            self.screen.focus_next()
 
     async def action_quit(self) -> None:
         """Quit, but not over an unsent message without a word."""
@@ -128,6 +139,10 @@ class HailBoard(BoardScreen):
 
     def action_leave(self) -> None:
         box = self.query_one(Box)
+        if self.query_one(Names).display:
+            self._names_shut = True
+            self._name_box()
+            return
         if self._searching:
             self._searching = False
             self._restore_draft()
@@ -180,15 +195,29 @@ class HailBoard(BoardScreen):
 
     @on(Input.Changed, "Box")
     def _typed(self) -> None:
-        self._warned = False
+        self._warned = self._names_shut = False
         self._name_box()
+
+    @on(OptionList.OptionHighlighted, "Names")
+    def _name_pointed(self) -> None:
+        self._name_box()
+
+    @on(OptionList.OptionSelected, "Names")
+    def _pick_name(self) -> None:
+        """Write the whole name in the box. Nothing is sent: the message comes next."""
+        box, name = self.query_one(Box), self.query_one(Names).picked
+        if name:
+            box.value = tui_names.complete(box.value, box.cursor_position, name)
+            box.cursor_position = len(box.value)
 
     @on(Input.Submitted, "Box")
     def _entered(self, event: Input.Submitted) -> None:
         if event.value != self.query_one(Box).value:  # a second enter, queued while the first one was sending
             return
         text = event.value.strip()
-        if self._searching:
+        if self.query_one(Names).display:
+            self._pick_name()
+        elif self._searching:
             self._search_for(text)
         elif text:  # on an empty box enter does nothing: what you type next must not land on the keys of the list
             self._send(text)

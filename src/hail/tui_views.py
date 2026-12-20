@@ -34,12 +34,16 @@ Threads > .option-list--option-highlighted { background: transparent; color: $te
 Threads:focus > .option-list--option-highlighted { background: $accent 30%; color: $text; }
 #ask, #content { border: round $panel; border-title-color: $text-muted; padding: 0 1; }
 #ask:focus-within, #content:focus-within { border: round $accent; border-title-color: $accent; }
-#ask { height: 3; }
-#ask > Static { width: 2; color: $accent; }
+#ask { height: auto; }
+#line { height: 1; }
+#line > Static { width: 2; color: $accent; }
 Box, Box:focus { border: none; padding: 0; height: 1; width: 1fr; background: transparent; }
+Names { display: none; height: auto; max-height: 6; margin: 0 0 0 2; border: none; padding: 0; }
+Names { background: transparent; scrollbar-size-vertical: 1; }
+Names > .option-list--option-highlighted { background: $accent 30%; color: $text; }
 #content { height: 1fr; }
 #log { background: transparent; overflow-y: auto; scrollbar-size-vertical: 1; }
-Threads, #log { scrollbar-background: $background; scrollbar-color: $panel; }
+Threads, Names, #log { scrollbar-background: $background; scrollbar-color: $panel; }
 Agents { background: transparent; }
 #note { height: auto; }
 #empty { width: 1fr; height: 1fr; content-align: center middle; text-align: center; color: $text-muted; }
@@ -50,7 +54,7 @@ Agents { background: transparent; }
 class Box(Input):
     """Where everything is typed. The arrows leave it: up and down at any time, left when nothing is before."""
 
-    BINDINGS = [("down", "app.box_down", "Down"), ("up", "app.box_up", "Up")]
+    BINDINGS = [("down", "app.box_down", "Down"), ("up", "app.box_up", "Up"), ("tab", "app.box_tab", "Pick")]
 
     def action_cursor_left(self, select: bool = False) -> None:
         if self.cursor_position == 0 and not select:
