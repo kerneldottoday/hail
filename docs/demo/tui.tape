@@ -35,7 +35,7 @@ Enter
 Sleep 6.5s
 
 # the answer is there: open the thread, start a reply, leave it (nothing more is sent)
-Down
+Up
 Sleep 700ms
 Enter
 Sleep 2.5s
