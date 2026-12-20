@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from rich.padding import Padding
@@ -14,6 +15,7 @@ from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
 from textual.strip import Strip
+from textual.theme import BUILTIN_THEMES
 from textual.widgets import DataTable, Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
@@ -21,6 +23,19 @@ from . import board, tui_keys, tui_logo, tui_state
 
 Row = tuple[str, Text]  # (id, line)
 LOG_MIN_WIDTH = 20
+_ANSI = BUILTIN_THEMES["ansi-dark"]
+THEME = replace(  # the sixteen colours of the terminal hail runs in, on its own background
+    _ANSI,
+    name="terminal",
+    primary="ansi_magenta",
+    accent="ansi_magenta",
+    variables={
+        **_ANSI.variables,
+        "input-cursor-background": "ansi_default",
+        "input-cursor-foreground": "ansi_default",
+        "input-cursor-text-style": "reverse",
+    },
+)
 CSS = """
 #top { height: 1; margin: 0 1; }
 #name { width: auto; color: $accent; text-style: bold; }
@@ -34,8 +49,8 @@ Threads { scrollbar-gutter: stable; }
 Rail > .option-list--option-highlighted { background: transparent; color: $text; }
 Rail:focus > .option-list--option-highlighted { background: transparent; color: $accent; }
 Threads > .option-list--option-highlighted { background: transparent; color: $text; }
-Threads:focus > .option-list--option-highlighted { background: $accent 30%; color: $text; }
-#ask, #content { border: round $panel; border-title-color: $text-muted; padding: 0 1; }
+Threads:focus > .option-list--option-highlighted { background: ansi_bright_black; color: ansi_bright_white; }
+#ask, #content { border: round ansi_bright_black; border-title-color: ansi_default; padding: 0 1; }
 #ask:focus-within, #content:focus-within { border: round $accent; border-title-color: $accent; }
 #ask { height: auto; }
 #line { height: 1; }
@@ -43,10 +58,10 @@ Threads:focus > .option-list--option-highlighted { background: $accent 30%; colo
 Box, Box:focus { border: none; padding: 0; height: 1; width: 1fr; background: transparent; }
 Names { display: none; height: auto; max-height: 6; margin: 0 0 0 2; border: none; padding: 0; }
 Names { background: transparent; scrollbar-size-vertical: 1; }
-Names > .option-list--option-highlighted { background: $accent 30%; color: $text; }
+Names > .option-list--option-highlighted { background: ansi_bright_black; color: ansi_bright_white; }
 #content { height: 1fr; }
 #log { background: transparent; overflow-y: auto; scrollbar-size-vertical: 1; }
-Threads, Names, #log { scrollbar-background: $background; scrollbar-color: $panel; }
+Threads, Names, #log { scrollbar-background: ansi_default; scrollbar-color: ansi_bright_black; }
 Agents { background: transparent; }
 #note { height: auto; }
 #empty { width: 1fr; height: 1fr; content-align: center middle; text-align: center; color: $text-muted; }
@@ -178,7 +193,8 @@ class KeysScreen(ModalScreen[None]):
     CSS = """
     KeysScreen { align: center middle; }
     #help { width: 50; max-height: 90%; height: auto; border: round $accent; border-title-color: $accent;
-            background: $surface; padding: 0 1; }
+            background: $surface; padding: 0 1; scrollbar-size-vertical: 1;
+            scrollbar-background: ansi_default; scrollbar-color: ansi_bright_black; }
     """
 
     def compose(self) -> ComposeResult:

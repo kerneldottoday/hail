@@ -9,6 +9,10 @@ All notable changes to hail. Versions follow [semantic versioning](https://semve
 - `hail tui`: type `@` and the list of your agents opens under the box; letters narrow it, the arrows choose, `enter` or `tab` writes the name, `esc` closes it
 - `hail tui`: the logo, dim, in the empty space behind the threads
 
+### Changed
+
+- `hail tui` takes the colours and the background of your terminal, light or dark, in place of its own (the `tui` extra now needs Textual 8.2.5 or later)
+
 ### Documentation
 
 - The film on the front page shows the new screen

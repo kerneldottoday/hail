@@ -314,8 +314,8 @@ tui = [
 requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
-    { name = "textual", marker = "extra == 'dev'", specifier = ">=8,<9" },
-    { name = "textual", marker = "extra == 'tui'", specifier = ">=8,<9" },
+    { name = "textual", marker = "extra == 'dev'", specifier = ">=8.2.5,<9" },
+    { name = "textual", marker = "extra == 'tui'", specifier = ">=8.2.5,<9" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2" },
 ]
 provides-extras = ["tui", "dev"]

@@ -16,9 +16,10 @@ LOGO = (
     r"|_| |_|\__,_|_|_|",
 )
 TAGLINE = "threads between your agents"
-BASE = "#3d5f94"  # resting colour of the letters
-GLOW = ("#ffffff", "#cfe0ff", "#94b6ec", "#6d90c8")  # centre of the band outwards
-DIM = "#35496b"  # behind the threads: seen, never read before them
+# names, not codes: each one is the colour the terminal itself gives to that name
+BASE = "magenta"  # resting colour of the letters
+GLOW = ("bright_white", "bright_magenta", "bright_magenta")  # centre of the band outwards
+DIM = "bright_black"  # behind the threads: seen, never read before them
 MARGIN = 1  # blank lines kept above and below it
 BAND = len(GLOW)
 WIDTH = max(len(line) for line in LOGO)

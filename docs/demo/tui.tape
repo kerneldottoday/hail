@@ -8,7 +8,8 @@ Set FontSize 16
 Set Width 1400
 Set Height 640
 Set Padding 12
-Set Theme "Catppuccin Mocha"
+# hail takes the colours of the terminal: these
+Set Theme { "name": "demo", "background": "#1E1E1E", "foreground": "#FFFFFF", "cursor": "#D4D4D4", "selection": "#3A3550", "black": "#1E1E1E", "red": "#E06C75", "green": "#73B75C", "yellow": "#B5B35D", "blue": "#61AFEF", "magenta": "#C95CD2", "cyan": "#70B9C5", "white": "#D4D4D4", "brightBlack": "#5C6370", "brightRed": "#F28B94", "brightGreen": "#B5E08F", "brightYellow": "#F2D394", "brightBlue": "#82C4FF", "brightMagenta": "#D7AEFB", "brightCyan": "#7FD3DE", "brightWhite": "#FFFFFF" }
 Set TypingSpeed 60ms
 
 # throwaway home with a fictional journal; `hail` runs this checkout

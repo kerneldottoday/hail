@@ -233,3 +233,26 @@ def test_the_logo_shows_behind_the_threads_and_the_open_one_until_text_needs_the
         journal.add(f"t-{i}", 1, "user", "hermes", "ask", "action", f"message {i}")
     app = board(journal)
     assert after(app, look=lambda: drawn(Threads)) == [False] * 5
+
+
+@pytest.mark.parametrize(
+    "keys", [["=@"], ["down", "enter"], ["down", "down", "enter"], ["down", "a"], ["question_mark"]]
+)
+def test_every_colour_is_one_of_the_terminal(journal, keys):
+    journal.add("t-c", 1, "user", "hermes", "ask", "action", "try")
+    journal.add("t-c", 1, "hermes", "user", "error", "action", "no model answered")
+    app = board(journal)
+    assert after(app, *keys, look=lambda: own_colours(app)) == set()
+
+
+def test_the_moving_logo_takes_the_colours_of_the_terminal_too(agents_file):
+    agents_file("")
+    app = board(default_store())
+    app._step = tui_logo.BAND + 8  # the band of light is on the letters
+    assert after(app, look=lambda: own_colours(app)) == set()
+
+
+def own_colours(app):
+    """Colours given by their code on screen: there must be none, only names the terminal gives its own colour to."""
+    styles = [s.style for strip in app.screen._compositor.render_strips() for s in strip if s.style]
+    return {str(c) for style in styles for c in (style.color, style.bgcolor) if c and not c.is_default and c.triplet}

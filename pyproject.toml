@@ -27,8 +27,8 @@ Issues = "https://github.com/kerneldottoday/hail/issues"
 hail = "hail.cli:main"
 
 [project.optional-dependencies]
-tui = ["textual>=8,<9"]
-dev = ["pytest>=8", "pytest-cov>=5", "textual>=8,<9"]
+tui = ["textual>=8.2.5,<9"]
+dev = ["pytest>=8", "pytest-cov>=5", "textual>=8.2.5,<9"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hail"]

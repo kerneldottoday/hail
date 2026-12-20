@@ -20,7 +20,7 @@ from .store import Store
 from .tui_data import Feed
 from .tui_names import Names
 from .tui_probe import Probe, Prober
-from .tui_views import CSS, Agents, Box, Log, Rail, Row, Threads
+from .tui_views import CSS, THEME, Agents, Box, Log, Rail, Row, Threads
 
 Submit = Callable[[str, str, str], str]  # (agent, thread, message) -> task id
 REFRESH_SECONDS = 3.0
@@ -37,6 +37,8 @@ class BoardScreen(App[None]):
 
     def __init__(self, store: Store, config: Config, submit: Submit, probe: Probe | None = None) -> None:
         super().__init__()
+        self.register_theme(THEME)
+        self.theme = THEME.name
         self.store = store
         self.config = config
         self.submit = submit
@@ -145,7 +147,7 @@ class BoardScreen(App[None]):
         log = self.query_one(Log)
         log.add(board.message_lines(self.store, thread, log.last_id), self._room)
         text, style = tui_state.thread_note(self.feed.row(thread))
-        self.query_one("#note", Static).update(Text(text, style))
+        self.query_one("#note", Static).update(Text().append(text, style))  # Text(x, style): not the terminal's colour
         if self._reply_to is None:  # just sent: nobody had been asked in the journal yet
             self._reply_to = board.reply_target(self.store.thread(thread))
             self._name_box()
