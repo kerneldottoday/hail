@@ -2,6 +2,16 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
 
+## 0.10.0 - 2026-12-20
+
+### Added
+
+- Checks written once in the agents file, run after every matching task: a mistake found once fails the next task that repeats it
+
+### Documentation
+
+- A new 32 s film on the front page, and a fresh recording of the TUI
+
 ## 0.9.1 - 2026-12-08
 
 ### Added
