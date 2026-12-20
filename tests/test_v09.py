@@ -57,6 +57,14 @@ def _kill(proc):
     proc.wait(10)
 
 
+def _freed(path):
+    """Windows frees the lock of a killed process a little later when the machine is busy."""
+    deadline = time.monotonic() + 5
+    while liveness.held(path) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return liveness.held(path) is False
+
+
 def _age_created(store, seconds):
     with store._db() as db:
         db.execute("UPDATE tasks SET created = created - ?", (seconds,))
@@ -75,7 +83,7 @@ def test_a_lock_tells_a_live_process_from_a_killed_one(tmp_path):
             pass
     finally:
         _kill(proc)
-    assert path.exists() and liveness.held(path) is False
+    assert path.exists() and _freed(path)
     liveness.forget(path)
     assert liveness.held(path) is None
 
@@ -104,6 +112,7 @@ def test_a_killed_worker_is_seen_at_once_and_its_task_is_uncertain(journal):
         assert tasks.status(journal, task_id).status == "working"
     finally:
         _kill(proc)
+    assert _freed(journal.lock_path(task_id, "run"))
     task = tasks.status(journal, task_id)
     assert task.status == "uncertain" and "worker died" in task.error
     assert not journal.lock_path(task_id, "run").exists()

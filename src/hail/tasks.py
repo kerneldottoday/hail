@@ -114,8 +114,9 @@ def spawn(task_id: str) -> None:
 
 def _detached() -> dict[str, Any]:
     if sys.platform == "win32":
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        return {"creationflags": flags}
+        # A console of its own, without a window. DETACHED_PROCESS gives none, so the first child (python.exe of a
+        # venv starts the real one) opens a window, and closing that window kills the worker.
+        return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
     return {"start_new_session": True}
 
 

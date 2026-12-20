@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -244,3 +246,24 @@ def test_hub_notifies_telegram_end_to_end(agents_file, store, monkeypatch):
     tg = make_tg(store, api)
     Hub(load_config(), store, {}, notify=tg.notify).consult(Request(message="q", agent="claude"))
     assert [c[0] for c in api.calls] == ["createForumTopic", "sendMessage", "sendMessage"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows opens a window for a program without a console")
+def test_a_background_task_opens_no_window_that_could_be_closed(tmp_path):
+    """Closing that window killed the worker. Its children count too: python.exe of a venv starts the real one."""
+    seen = tmp_path / "seen.txt"
+    child = tmp_path / "child.py"
+    child.write_text(
+        "import ctypes, sys\n"
+        "from ctypes import wintypes\n"
+        "ctypes.windll.kernel32.GetConsoleWindow.restype = wintypes.HWND\n"
+        "window = ctypes.windll.kernel32.GetConsoleWindow()\n"
+        "shown = bool(window) and bool(ctypes.windll.user32.IsWindowVisible(wintypes.HWND(window)))\n"
+        "open(sys.argv[1], 'w').write(str(shown))\n",
+        encoding="utf-8",
+    )
+    start = "import subprocess, sys; subprocess.run([sys.executable, *sys.argv[1:]])"
+    quiet = {name: subprocess.DEVNULL for name in ("stdin", "stdout", "stderr")}
+    worker = subprocess.Popen([sys.executable, "-c", start, str(child), str(seen)], **quiet, **tasks._detached())
+    assert worker.wait(20) == 0
+    assert seen.read_text() == "False"
