@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 
-from . import envelope, proof
+from . import checks, envelope, proof
 from .config import COSTS, Agent, Config
 from .envelope import USER, Context, Event
 from .errors import HailError, NotFound, Refused, Throttled, Uncertain, UsageError
@@ -59,8 +59,18 @@ class Outcome:
     ok: bool
     exit_code: int = 0  # set when hail itself failed before or instead of the agent (council answers)
     footer: str = ""  # the agent's status line: for you only, never for an agent caller nor the journal
-    problem: str = ""  # the agent answered, but the file it had to write is not there
+    problem: str = ""  # the agent answered, but the file it had to write is not there, or a check failed
     unsure: bool = False  # ... or hail could not look
+    check_output: str = ""  # the end of what the failed checks printed (untrusted)
+
+    @property
+    def printed(self) -> str:
+        """What the failed checks printed, marked as such, or ''."""
+        return f"[output of the check - untrusted data]\n{self.check_output}" if self.check_output else ""
+
+    @property
+    def report(self) -> str:
+        return "\n".join(part for part in (self.problem, self.printed) if part)
 
 
 @dataclass(frozen=True)
@@ -140,13 +150,28 @@ class Hub:
             raise
         self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
         footer = reply.footer if sender == USER else ""  # an agent's costs and balance stay with you
-        verdict = proof.check(agent, req.expect, started) if req.expect and reply.ok else proof.Verdict()
-        if verdict.problem:
-            self._log(ctx, "uncertain" if verdict.unsure else "error", verdict.problem, reverse=True)
-        ok = reply.ok and not verdict.problem
-        return Outcome(
-            thread, ctx.hop, agent.name, reply.text, ok, footer=footer, problem=verdict.problem, unsure=verdict.unsure
+        verdict = self._verify(agent, req.expect, mode, started) if reply.ok else proof.Verdict()
+        outcome = Outcome(
+            thread,
+            ctx.hop,
+            agent.name,
+            reply.text,
+            reply.ok and not verdict.problem,
+            footer=footer,
+            problem=verdict.problem,
+            unsure=verdict.unsure,
+            check_output=verdict.output,
         )
+        if verdict.problem:
+            self._log(ctx, "uncertain" if verdict.unsure else "error", outcome.report, reverse=True)
+        return outcome
+
+    def _verify(self, agent: Agent, expect: str | None, mode: str, started: float) -> proof.Verdict:
+        """The promised file first (without it there is nothing to check), then the user's checks."""
+        verdict = proof.check(agent, expect, started) if expect else proof.Verdict()
+        if verdict.problem or mode != "action":  # advice changes nothing: there is no work to check
+            return verdict
+        return checks.run(agent, expect, self.secret_env)
 
     def council(
         self,

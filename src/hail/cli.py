@@ -33,6 +33,11 @@ TEMPLATE = """\
 # footer = '^cost: '           # its own status line under each answer: shown to you, kept from other agents
 # aliases = ["my-agent"]       # other names you call it by (hail my-agent "...")
 
+# check_timeout = 120          # seconds all the checks of one request may take
+# [agents.hermes.checks]       # run on its machine once it has answered; a failing one fails the task
+# old-prices = { file = "prices*.md", run = '! grep -n "2025" "$HAIL_FILE"' }   # each time it must write such a file
+# tests = "cd ~/app && pytest -q"                                             # after every request in action mode
+
 # [agents.openclaw]
 # preset = "openclaw"
 # host = "my-vps"
@@ -191,12 +196,17 @@ def cmd_list(argv: list[str]) -> int:
         where = agent.host or "local"
         card = f" [{', '.join(agent.skills)} · {agent.cost}]" if agent.skills else ""
         loose = "" if advice_enforced(agent) else "  (advice by prompt only)"
-        print(f"{agent.name:<16} {agent.preset:<9} {where:<16} {agent.description}{card}{loose}{_aka(agent)}")
+        more = f"{card}{loose}{_aka(agent)}{_checks(agent)}"
+        print(f"{agent.name:<16} {agent.preset:<9} {where:<16} {agent.description}{more}")
     return 0
 
 
 def _aka(agent: Agent) -> str:
     return f"  aka {', '.join(agent.aliases)}" if agent.aliases else ""
+
+
+def _checks(agent: Agent) -> str:
+    return f"  checks: {', '.join(c.name for c in agent.checks)}" if agent.checks else ""
 
 
 def cmd_init(_argv: list[str]) -> int:

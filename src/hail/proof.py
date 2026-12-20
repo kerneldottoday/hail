@@ -21,6 +21,7 @@ WINDOWS_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 class Verdict:
     problem: str = ""  # empty: the file is there, has content and is from this request
     unsure: bool = False  # the check itself could not run
+    output: str = ""  # what the user's checks printed: untrusted, secrets masked
 
 
 def validate(agent: Agent, path: str, mode: str) -> None:

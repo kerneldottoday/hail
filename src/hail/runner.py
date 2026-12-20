@@ -81,13 +81,13 @@ def build(
         script = _remote_script(agent, extra, mode)
         ssh_argv: tuple[str, ...] = ("ssh", *SSH_OPTIONS, "--", agent.host, "sh -c " + shlex.quote(script))
         return Invocation(argv=ssh_argv, stdin=message)
-    local_env = _local_env(agent, extra, drop_env)
+    child_env = local_env(agent, extra, drop_env)
     if agent.preset == "command":
-        return Invocation(argv=_command(agent, mode), stdin=message, shell=True, env=local_env)
+        return Invocation(argv=_command(agent, mode), stdin=message, shell=True, env=child_env)
     template = _template(agent, mode)
     argv = tuple(_fill(t, agent, message) for t in template)
     program = os.path.expanduser(argv[0])
-    search = local_env.get("PATH") if local_env else None
+    search = child_env.get("PATH") if child_env else None
     resolved = shutil.which(program, path=search) or program
     inline = MESSAGE in template
     if inline and resolved.lower().endswith(CMD_SHIM_SUFFIXES):
@@ -96,7 +96,7 @@ def build(
             f"agent '{agent.name}': {resolved} is a Windows batch shim, which cannot receive "
             "a message safely as an argument. Use preset 'command' with a program that reads stdin."
         )
-    return Invocation(argv=(resolved, *argv[1:]), stdin=None if inline else message, env=local_env)
+    return Invocation(argv=(resolved, *argv[1:]), stdin=None if inline else message, env=child_env)
 
 
 def _template(agent: Agent, mode: str) -> tuple[str, ...]:
@@ -122,7 +122,7 @@ def advice_enforced(agent: Agent) -> bool:
     return any(agent.variables.get(alt) for alt in preset.advice_swap.values())
 
 
-def _local_env(agent: Agent, extra: dict[str, str], drop: Sequence[str] = ()) -> dict[str, str] | None:
+def local_env(agent: Agent, extra: dict[str, str], drop: Sequence[str] = ()) -> dict[str, str] | None:
     hidden = [k for k in drop if k in os.environ]
     if not agent.path and not extra and not hidden:
         return None
@@ -138,12 +138,7 @@ def _remote_script(agent: Agent, extra: dict[str, str], mode: str) -> str:
     prefix = ""
     if extra:
         prefix += "export " + " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(extra.items(), key=_env_order)) + "; "
-    if agent.path:
-        dirs = ":".join(remote_quote(p) for p in agent.path)
-        prefix += f'export PATH={dirs}:"$PATH"; '
-    # Bound the agent on the server too: killing the local ssh does not stop it there.
-    # Probe rather than look it up: an old BusyBox timeout without -k would refuse to start the agent.
-    prefix += f"timeout -k 1 1 true >/dev/null 2>&1 && set -- timeout -k {KILL_GRACE} {agent.timeout}; "
+    prefix += remote_setup(agent, agent.timeout)
     if agent.preset == "command":
         return f'{prefix}exec "$@" sh -c {shlex.quote(_command(agent, mode))}'
     tokens = _template(agent, mode)
@@ -151,6 +146,16 @@ def _remote_script(agent: Agent, extra: dict[str, str], mode: str) -> str:
     if MESSAGE not in tokens:
         return f'{prefix}exec "$@" {rendered}'  # message stays on stdin
     return f'{prefix}msg=$(cat); exec "$@" {rendered}'
+
+
+def remote_setup(agent: Agent, seconds: int) -> str:
+    """The agent's PATH, and "$@" set to what bounds a command on the server: killing the local ssh does not stop it."""
+    prefix = ""
+    if agent.path:
+        dirs = ":".join(remote_quote(p) for p in agent.path)
+        prefix += f'export PATH={dirs}:"$PATH"; '
+    # Probe rather than look it up: an old BusyBox timeout without -k would refuse to start the command.
+    return prefix + f"timeout -k 1 1 true >/dev/null 2>&1 && set -- timeout -k {KILL_GRACE} {seconds}; "
 
 
 def _fill(token: str, agent: Agent, message: str) -> str:
@@ -218,10 +223,14 @@ def ask(
 
 
 def _ssh_failed_early(agent: Agent, proc: subprocess.CompletedProcess[bytes], elapsed: float) -> bool:
-    if not (agent.is_remote and proc.returncode == SSH_FAILED and not proc.stdout.strip() and elapsed < RETRY_WINDOW):
+    if not (agent.is_remote and proc.returncode == SSH_FAILED and not proc.stdout.strip()):
         return False
-    err = proc.stderr.decode("utf-8", errors="replace").lower()
-    return any(marker in err for marker in BEFORE_SESSION)
+    return ssh_never_opened(proc.stderr.decode("utf-8", errors="replace"), elapsed)
+
+
+def ssh_never_opened(err: str, elapsed: float) -> bool:
+    """ssh itself says, and fast, that it could not connect: nothing can have started on the server."""
+    return elapsed < RETRY_WINDOW and any(marker in err.lower() for marker in BEFORE_SESSION)
 
 
 def _ssh_lost(agent: Agent, proc: subprocess.CompletedProcess[bytes], elapsed: float) -> bool:

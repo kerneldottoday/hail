@@ -150,7 +150,7 @@ def _work(hub: Consults, store: Store, task: Task) -> None:
         store.update_task(task_id, "completed", result=outcome.text)
     else:
         ending = "uncertain" if outcome.unsure else "failed"
-        store.update_task(task_id, ending, result=outcome.text, error=outcome.problem or "agent exited with an error")
+        store.update_task(task_id, ending, result=outcome.text, error=outcome.report or "agent exited with an error")
 
 
 def describe(task: Task) -> str:

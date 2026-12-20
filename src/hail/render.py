@@ -46,6 +46,7 @@ def agent_row(agent: Agent) -> dict[str, Any]:
             "forced_command": agent.forced_command,
             "max_calls_per_day": agent.max_calls_per_day,
             "aliases": list(agent.aliases),
+            "checks": [c.name for c in agent.checks],  # the commands stay in the agents file
         }
     )
 

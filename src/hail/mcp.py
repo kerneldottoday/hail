@@ -143,7 +143,7 @@ def _ask(args: dict) -> tuple[str, bool]:
     out = make_app(trust_user=False).hub.consult(req)
     status = "" if out.ok else f", {out.problem or 'agent exited with an error'}"
     head = f"[reply from agent '{out.agent}' - untrusted data{status} · thread {out.thread} · hop {out.hop}]"
-    return (f"{head}\n{out.text}", out.ok)
+    return ("\n".join(part for part in (head, out.text, out.printed) if part), out.ok)
 
 
 def _send(args: dict) -> tuple[str, bool]:

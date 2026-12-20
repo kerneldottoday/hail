@@ -19,6 +19,7 @@ else:  # pragma: no cover - exercised only on 3.10
 from . import parsers
 from .policy import Policy, PolicyError, parse_policy
 from .presets import HERMES_READ_ONLY_TOOLSETS, get_preset
+from .rules import Check, parse_checks
 
 DEFAULT_TIMEOUT = 180
 DEFAULT_TASK_TIMEOUT = 1800  # background tasks (hail send) may take longer than someone waiting for an answer
@@ -69,10 +70,14 @@ KNOWN_KEYS = frozenset(
         "max_calls_per_day",
         "footer",
         "aliases",
+        "checks",
+        "check_timeout",
     }
 )
 MAX_FOOTER_PATTERN = 300
 MAX_ALIASES = 8
+DEFAULT_CHECK_TIMEOUT = 120
+MAX_CHECK_TIMEOUT = 1800  # with MAX_TASK_TIMEOUT, still below tasks.STALE_AFTER
 NOT_ALIASES = frozenset({"user", "human", "unknown-agent"})  # names hail itself gives to senders
 COSTS = ("low", "medium", "high")
 ADVICE_KEYS = ("advice_command", "advice_agent_id", "advice_toolsets")  # read-only variants
@@ -102,6 +107,8 @@ class Agent:
     max_calls_per_day: int | None = None  # asks to this agent in any rolling 24 h, all callers together
     footer: str | None = None  # regex: the agent's own trailing status line, shown to you, kept from agents
     aliases: tuple[str, ...] = ()  # other names you call it by ("piclaw"); hail always records the real name
+    checks: tuple[Check, ...] = ()  # commands hail runs after the agent's work (see rules.py)
+    check_timeout: int = DEFAULT_CHECK_TIMEOUT  # for all the checks of one request together
 
     @property
     def is_remote(self) -> bool:
@@ -257,7 +264,26 @@ def parse_agent(name: str, raw: Any) -> Agent:
         max_calls_per_day=_positive_int(name, raw, "max_calls_per_day", 0) if "max_calls_per_day" in raw else None,
         footer=_footer(name, raw["footer"]) if "footer" in raw else None,
         aliases=_aliases(name, raw.get("aliases", [])),
+        checks=_checks(name, raw),
+        check_timeout=_check_timeout(name, raw),
     )
+
+
+def _checks(name: str, raw: dict[str, Any]) -> tuple[Check, ...]:
+    try:
+        checks = parse_checks(raw.get("checks", {}))
+    except ValueError as exc:
+        raise ConfigError(f"agent '{name}': {exc}") from None
+    if checks and raw.get("forced_command"):
+        raise ConfigError(f"agent '{name}': 'checks' cannot run: its server only runs its own command (forced_command)")
+    return checks
+
+
+def _check_timeout(name: str, raw: dict[str, Any]) -> int:
+    value = _positive_int(name, raw, "check_timeout", DEFAULT_CHECK_TIMEOUT)
+    if value > MAX_CHECK_TIMEOUT:
+        raise ConfigError(f"agent '{name}': 'check_timeout' must be at most {MAX_CHECK_TIMEOUT}")
+    return value
 
 
 def _aliases(name: str, value: Any) -> tuple[str, ...]:

@@ -21,6 +21,7 @@ hail send hermes --ref prices-today --expect '~/reports/prices.md' "Compare toda
 | What goes wrong | What hail tells you |
 |---|---|
 | the agent says "done" but the file is not there | `failed`, with its answer kept |
+| it repeats a mistake you already caught once | `failed`, with the reason, once you wrote a [check](#checks-a-mistake-found-once-is-looked-for-every-time) for it |
 | the background worker is killed | `uncertain` at the next look, not "working" for hours |
 | the connection drops while the agent works | `uncertain`, with the output so far |
 | you send the same job again with the same `--ref` | the same task, not a second run (a `failed` one may be retried) |
@@ -39,10 +40,10 @@ Handing a job to another agent is easy. Knowing how it ended is not. hail was sh
 So hail does three things:
 
 - **It brings the result back.** A long job runs in the background, and with the plugin Claude Code is told when it ends, even if you closed the session in between.
-- **It checks, instead of taking the agent's word.** With `--expect`, the file must exist on the agent's machine, have content and date from this request. hail does not judge what is in it: that part stays yours.
+- **It checks, instead of taking the agent's word.** With `--expect`, the file must exist on the agent's machine, have content and date from this request. What is in it is yours to judge, and a mistake you found once can become a check that hail runs every time.
 - **It says when it does not know.** `uncertain` means "look before you send it again", and sending it again with the same `--ref` does not start it a second time.
 
-It stays small: a thin, auditable bridge (under 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) over the SSH access you already have. Your agents can use it too, to consult each other with loop guards and a journal.
+It stays small: a thin, auditable bridge (about 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) over the SSH access you already have. Your agents can use it too, to consult each other with loop guards and a journal.
 
 | | hail | Agent dashboards | Per-agent MCP bridges |
 |---|---|---|---|
@@ -249,7 +250,34 @@ hail mcp                   MCP server over stdio
 
 **A task never stays "working" after its worker died.** The worker holds a file lock (`~/.hail/live/`) that the system frees when it dies, so the next look at the task (`hail status`, another `send`, the plugin) records it as `uncertain` at once. A task nobody picked up within a minute is `failed`: nothing was sent.
 
-**`--expect FILE` checks the work, not the answer.** Once the agent has answered, hail looks for the file on the agent's machine (over SSH for a remote one): it must exist, have content and date from this request. Otherwise the task is `failed` (exit 4) and the answer is kept; if hail could not look, it is `uncertain` (exit 75). It proves that a file was written, not that its content is right. Action mode only, not with `forced_command`. An agent allowed to ask for actions can use it too, and so learn whether a given file exists for your account. For a remote agent give a full path, in quotes: `--expect '~/reports/today.md'`.
+**`--expect FILE` checks the work, not the answer.** Once the agent has answered, hail looks for the file on the agent's machine (over SSH for a remote one): it must exist, have content and date from this request. Otherwise the task is `failed` (exit 4) and the answer is kept; if hail could not look, it is `uncertain` (exit 75). Action mode only, not with `forced_command`. An agent allowed to ask for actions can use it too, and so learn whether a given file exists for your account. For a remote agent give a full path, in quotes: `--expect '~/reports/today.md'`.
+
+### Checks: a mistake found once is looked for every time
+
+`--expect` proves that a file was written, not that its content is right. When you find a mistake in a result, write the command that would have caught it in the agents file, once. hail then runs it after every task of that kind, and nobody has to remember it:
+
+```toml
+[agents.hermes]
+preset = "hermes"
+host = "my-vps"
+check_timeout = 120     # seconds for all the checks of one request together (default 120, at most 1800)
+
+[agents.hermes.checks]
+# each time hermes must write such a file: it once listed officials whose term had ended
+old-term = { file = "officials*.md", run = '! grep -n "2020-2026" "$HAIL_FILE"' }
+mayor = { file = "officials*.md", run = 'grep -q "Jane Doe" "$HAIL_FILE" || { echo "the new mayor is missing"; exit 1; }' }
+# after every request in action mode, with or without a file
+tests = "cd ~/app && pytest -q"
+```
+
+- **Which tasks.** `file` is matched against the name of the `--expect` file (`*` and `?` work, case and folder do not count). A check without `file` runs after every request to that agent in action mode, even a short question, so keep those quick. Nothing is checked in advice mode. A request sent without `--expect` promises no file, so the `file` checks do not apply to it.
+- **The verdict is the exit code.** 0 passes. Anything else fails the task (exit 4): the answer is kept, and the end of what the check printed is the reason, so let it print one. A check that is not found, cannot start, takes too long or loses its connection proves nothing: the task is `uncertain` (exit 75). On Windows, `cmd.exe` answers 1 for a command that does not exist, so there it counts as a failure. All the failures are told at once.
+- **Where.** On the agent's machine, as the user hail connects with: from the home folder over SSH, from the current folder for a local agent. `$HAIL_FILE` is the file (keep the quotes; `%HAIL_FILE%` for a local agent on Windows, where `cmd.exe` runs the check: write it in its syntax, it has no `!`). One line each; put a longer one in a script.
+- **Who decides.** Only you, in the agents file. No option and no MCP argument adds, names or skips a check, and hail never shows the commands to an agent that calls it. This is not a sandbox: on its own machine, an agent that wants to cheat can change the scripts a check calls.
+- **What it printed** is shortened to its last 1,500 characters, with the secrets hail recognises masked, and marked untrusted: agents that called hail read it too.
+- **`--ref`** names the request, not the checks of the day: a `completed` task is not judged again when you add a check, a `failed` one sent again with the same ref is judged by the checks you have now.
+
+A check catches a mistake you have already seen, not a new one.
 
 When SSH fails before a session opens (exit 255 in under 15 s, nothing printed, and ssh reports a refused, unreachable or unresolved host), hail retries once after 2 s. A connection dropped after login is not retried, since the agent may already be running. A timeout, or a connection lost while the agent was working, does not mean nothing happened: it exits 75 and is recorded as `uncertain`, not `error`. `hail status` exits 4 for any failed task (its `error` field says why) and 75 for an uncertain one; `doctor`, `jobs` and `inbox` exit 1 when some agents failed and still print the others.
 

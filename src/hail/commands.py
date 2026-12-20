@@ -77,7 +77,7 @@ def cmd_ask(agent: str | None, argv: list[str]) -> int:
     footer = clean(out.footer)
     if "--json" in parsed.flags:
         row = {"agent": out.agent, "reply": out.text, "ok": out.ok, "thread": out.thread, "hop": out.hop}
-        row["problem"] = out.problem
+        row.update(problem=out.problem, check_output=out.check_output)
         print(render.dumps(render.compact({**row, "footer": footer})))
     else:
         print(out.text, flush=True)  # before what hail says about it, also when both go to one pipe
@@ -85,7 +85,7 @@ def cmd_ask(agent: str | None, argv: list[str]) -> int:
             print(footer, file=sys.stderr)  # the agent's status line: for you, not part of the reply
         print(f"hail: thread {out.thread} · hop {out.hop}", file=sys.stderr)
     if not out.ok:
-        print(f"hail: {out.problem or repr(out.agent) + ' exited with an error'}", file=sys.stderr)
+        print(f"hail: {out.report or repr(out.agent) + ' exited with an error'}", file=sys.stderr)
     if out.unsure:
         return EXIT["temporary"]
     return EXIT["ok"] if out.ok else EXIT["agent_error"]
