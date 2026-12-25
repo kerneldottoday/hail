@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 
-from . import __version__, access, commands, doctor, export, guide, jobs_inbox, render
-from .config import Agent, ConfigError, config_path, load_agents, parse_agent
+from . import __version__, access, agents_file, commands, doctor, export, guide, jobs_inbox, render
+from .config import Agent, ConfigError, config_path, load_agents
 from .errors import EXIT, HailError, UsageError
+from .page import launch
 from .presets import PRESETS
 from .runner import advice_enforced
 from .store import default_store
@@ -89,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_stdout()
     if argv[:1] == ["help"] and len(argv) > 1:
         return _help_topic(argv[1:])
+    if not argv and launch.by_hand():
+        argv = ["open"]
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(usage())
         return 0
@@ -116,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         "prune": cmd_prune,
         "export": export.cmd_export,
         "tui": commands.cmd_tui,
+        "open": lambda a: launch.cmd_open(a, TEMPLATE),
         "_task": commands.cmd_task,
         "_hook": commands.cmd_hook,
     }
@@ -143,6 +146,8 @@ def _help_topic(words: list[str]) -> int:
 def usage() -> str:
     return (
         f"hail {__version__} - hand a job to any AI agent: the result comes back, or you know why\n\n"
+        "  hail                        open the page in your browser: jobs, agents, inbox\n"
+        "  hail open [--port N] [--no-browser]   the same, with options\n"
         '  hail <agent> "message"     ask an agent (or pipe the message on stdin)\n'
         "      [--json] [--thread T] [--mode advice|action] [--from NAME]\n"
         '  hail ask --skill S "msg"    ask the cheapest agent that has skill S\n'
@@ -210,13 +215,7 @@ def _checks(agent: Agent) -> str:
 
 
 def cmd_init(_argv: list[str]) -> int:
-    path = config_path()
-    if path.exists():
-        print(f"already exists: {path}")
-        return 0
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(TEMPLATE, encoding="utf-8")
-    print(f"created {path}")
+    print(f"{'created' if agents_file.create(TEMPLATE) else 'already exists:'} {config_path()}")
     return 0
 
 
@@ -235,15 +234,7 @@ def cmd_add(argv: list[str]) -> int:
         if CONTROL_RE.search(args.command):
             raise UsageError("--command: control characters are not allowed")
         raw["command"] = args.command
-    parse_agent(args.name, raw)  # validate before writing
-    path = config_path()
-    existing = load_agents(path) if path.exists() else {}
-    if args.name in existing:
-        raise ConfigError(f"agent '{args.name}' already exists in {path}")
-    if not path.exists():
-        cmd_init([])
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(to_toml(args.name, raw))
+    path = agents_file.add(args.name, raw, TEMPLATE)
     print(f"added '{args.name}' to {path}")
     return 0
 
@@ -264,18 +255,6 @@ def cmd_mcp(_argv: list[str]) -> int:
     from .mcp import serve
 
     return serve()
-
-
-def to_toml(name: str, raw: dict) -> str:
-    lines = [f"\n[agents.{name}]"]
-    for key, value in raw.items():
-        rendered = (
-            str(value)
-            if isinstance(value, int) and not isinstance(value, bool)
-            else json.dumps(str(value), ensure_ascii=False)
-        )
-        lines.append(f"{key} = {rendered}")
-    return "\n".join(lines) + "\n"
 
 
 def _pairs(items: list[str]) -> dict:

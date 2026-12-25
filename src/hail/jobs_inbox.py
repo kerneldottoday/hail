@@ -101,13 +101,13 @@ def collect_jobs(agents: Iterable[Agent], show_all: bool) -> tuple[list[dict[str
         if isinstance(job, dict)
     ]
     if not show_all:
-        rows = [r for r in rows if _active(r)]
-    rows.sort(key=lambda r: (not _active(r), feeds.parse_time(r.get("next_run")) or FAR))
+        rows = [r for r in rows if active(r)]
+    rows.sort(key=lambda r: (not active(r), feeds.parse_time(r.get("next_run")) or FAR))
     return rows, errors
 
 
-def _active(row: dict[str, Any]) -> bool:
-    return bool(row.get("enabled", True)) and row.get("state") not in ("paused", "completed")
+def active(row: dict[str, Any]) -> bool:
+    return row.get("enabled") is not False and row.get("state") not in ("paused", "completed")
 
 
 def render_jobs(rows: list[dict[str, Any]], tz: tzinfo | None) -> str:
@@ -173,13 +173,19 @@ def render_inbox(rows: list[dict[str, Any]], tz: tzinfo | None) -> str:
 
 
 def read_item(agent_name: str, item_id: str, store: Store) -> str:
+    name = feed_agents(agent_name)[0].name
+    return f"{UNTRUSTED}\n--- {name} {item_id} ---\n{item_text(agent_name, item_id, store)}"
+
+
+def item_text(agent_name: str, item_id: str, store: Store) -> str:
+    """One report, which then counts as read."""
     feeds.check_item_id(item_id)
     agent = feed_agents(agent_name)[0]
     data = feeds.run(agent, ["read", item_id])
     if not isinstance(data, dict) or not isinstance(data.get("text"), str):
         raise HailError(f"'{agent_name}' feed: unexpected reply for {item_id}")
     store.mark_seen(agent.name, [item_id])
-    return f"{UNTRUSTED}\n--- {agent.name} {item_id} ---\n{clean(data['text'][: feeds.MAX_READ_CHARS])}"
+    return clean(data["text"][: feeds.MAX_READ_CHARS])
 
 
 def read_mark(agent_name: str, store: Store) -> datetime | None:

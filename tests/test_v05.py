@@ -356,3 +356,9 @@ def test_council_with_mixed_failures_exits_4(agents_file, monkeypatch):
     agents_file(CONFIG)
     monkeypatch.setattr("hail.hub.ask", lambda agent, *a, **k: Reply(agent.name, "crash", "", 2))
     assert cli.main(["council", "--agents", "claude,ghost", "q"]) == 4
+
+
+def test_a_job_whose_feed_does_not_say_enabled_is_listed():
+    from hail.jobs_inbox import active
+
+    assert active({"enabled": None, "state": None}) and not active({"enabled": False})

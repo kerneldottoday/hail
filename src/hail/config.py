@@ -48,6 +48,7 @@ RESERVED_NAMES = frozenset(
         "inbox",
         "prune",
         "tui",
+        "open",
     }
 )
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
@@ -150,7 +151,11 @@ def load_agents(path: Path | None = None) -> dict[str, Agent]:
 
 def load_config(path: Path | None = None) -> Config:
     path = path or config_path()
-    data = _read(path)
+    return build_config(_read(path), path)
+
+
+def build_config(data: Mapping[str, Any], path: Path) -> Config:
+    """Validate what the agents file says; ``path`` is only named in the errors."""
     table = data.get("agents", {})
     if not isinstance(table, dict):
         raise ConfigError(f"{path}: [agents] must be a table")
@@ -214,8 +219,12 @@ def _retention(path: Path, raw: Any) -> int | None:
 def _read(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise ConfigError(f"no agents file at {path} (run: hail init)")
+    return parse_text(path.read_text(encoding="utf-8-sig"), path)
+
+
+def parse_text(text: str, path: Path) -> dict[str, Any]:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
+        return tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{path}: invalid TOML: {exc}") from None
 

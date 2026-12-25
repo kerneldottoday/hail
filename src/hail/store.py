@@ -352,6 +352,14 @@ class Store(TaskStore):
             ).fetchall()
         return tuple((str(r[0]), str(r[1]), float(r[2])) for r in rows)
 
+    def marks(self) -> tuple[int, str, int]:
+        """Three cheap marks that move when a message is written, a task moves or a thread is stopped."""
+        with self._db() as db:
+            top = db.execute("SELECT COALESCE(MAX(id), 0) FROM messages").fetchone()[0]
+            count, last = db.execute("SELECT COUNT(*), COALESCE(MAX(updated), 0) FROM tasks").fetchone()
+            stopped = db.execute("SELECT COUNT(*) FROM threads WHERE stopped = 1").fetchone()[0]
+        return int(top), f"{count}.{last}", int(stopped)
+
     # threads ----------------------------------------------------------------
 
     def ensure_thread(self, thread: str, title: str) -> None:

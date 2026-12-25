@@ -23,7 +23,7 @@ from .errors import HailError, NotFound, UsageError
 from .hub import Hub, Request
 from .jobs_inbox import clean
 from .runner import remote_quote, ssh_run
-from .store import Message, Store, default_store
+from .store import Store, default_store
 
 SSH_FAILED = 255  # ssh's own exit code when it could not connect or authenticate
 TEST_MESSAGE = "Connection test: reply with OK and nothing else. Do not use any tool."
@@ -86,7 +86,7 @@ def examine(agent: Agent, store: Store, hub: Hub | None = None) -> Health:
         return Health("new", detail)
     if last.kind == "reply":
         return Health("ok", detail, last.ts)
-    return Health("doubt", detail, last.ts, _problem(last))
+    return Health("doubt", detail, last.ts, cause(last.text))
 
 
 def _line(agent: Agent, health: Health, asked: bool) -> str:
@@ -107,13 +107,13 @@ def _row(agent: Agent, health: Health) -> dict[str, object]:
     return render.compact({**row, "last": last, "problem": health.problem})
 
 
-def _problem(msg: Message) -> str:
+def cause(text: str) -> str:
     """The cause in one line; some agents answer {"error": {"message": ...}} when they fail."""
     try:
-        error = json.loads(msg.text)["error"]
+        error = json.loads(text)["error"]
         return _short(str(error["message"] if isinstance(error, dict) else error))
     except (ValueError, KeyError, TypeError):
-        return _short(msg.text)
+        return _short(text)
 
 
 def _short(text: str) -> str:
