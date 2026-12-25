@@ -242,6 +242,13 @@ def test_the_verdict_of_a_remote_check(monkeypatch, code, elapsed, word, unsure)
     assert len(calls) == 1
 
 
+def test_the_limit_is_the_one_written_whatever_the_clock_says(monkeypatch):
+    clock = next(t for i in range(10_000) if (t := 400 + i / 7) + 120 - t > 120)  # 120.00000000000006
+    monkeypatch.setattr(checks.time, "monotonic", lambda: clock)
+    calls = _ssh(monkeypatch, 124, elapsed=120)
+    assert "did not finish within 120s" in checks.run(REMOTE, None).problem and len(calls) == 1
+
+
 def test_ssh_that_never_connected_is_tried_once_more(monkeypatch):
     calls = _ssh(monkeypatch, 255, 0, output=b"ssh: connect to host vps port 22: Connection refused", elapsed=1)
     assert checks.run(REMOTE, None) == PASS

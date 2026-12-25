@@ -66,7 +66,7 @@ def run(agent: Agent, path: str | None, drop_env: Sequence[str] = ()) -> Verdict
 
 
 def _one(agent: Agent, check: Check, path: str | None, left: float, drop_env: Sequence[str]) -> Verdict:
-    label, limit = f"the check '{check.name}'", math.ceil(left)
+    label, limit = f"the check '{check.name}'", math.ceil(round(left, 3))  # rounded: 120.00000000000001 is 120
     if limit < 1:
         return Verdict(f"{label} was not run: check_timeout ({agent.check_timeout}s) was used up", unsure=True)
     if agent.host is None:
