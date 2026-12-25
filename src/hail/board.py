@@ -121,15 +121,17 @@ def thread_rows(
 
     ``tasks`` adds the ones sent in the background that have not reached the journal (yet, or ever).
     """
+    tasks = tasks or {}
+    # Read before the threads: a job that reaches the journal in between is in both, never in neither.
+    asked = store.outline({t for t in tasks if among is None or t in among or t == keep})
     threads = store.threads(limit, among=among)
     if keep and keep not in {t.thread for t in threads}:
         threads += store.threads(1, only=keep)
-    tasks = tasks or {}
-    unseen = {t for t in tasks if among is None or t in among or t == keep} - {t.thread for t in threads}
-    events = store.outline({t.thread for t in threads} | unseen)
+    listed = {t.thread for t in threads}
+    events = store.outline(listed)
     opening = store.opening_words([first.id for e in events.values() if (first := _first_ask(e))])
     written = tuple(_row(t, events[t.thread], opening, t.thread in waiting, tasks.get(t.thread)) for t in threads)
-    sent = tuple(_unwritten(t, tasks[t]) for t in unseen if not events[t])
+    sent = tuple(_unwritten(t, tasks[t]) for t, before in asked.items() if not before and t not in listed)
     return tuple(sorted((*sent, *written), key=lambda r: -r.last_ts))
 
 

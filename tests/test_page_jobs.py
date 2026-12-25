@@ -37,6 +37,7 @@ def wait_end(page, thread):
 
 
 def test_a_job_sent_from_the_page_comes_back(page):
+    page.get("state")  # the browser reads the list before anything is sent: what comes after is new
     status, sent = page.post("send", agent="echo", message="hello there", ref="page-1")
     assert status == 200
     ended = wait_end(page, sent["thread"])

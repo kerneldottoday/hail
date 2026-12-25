@@ -9,12 +9,12 @@ import pytest
 from page_helpers import Client, agent, serve
 
 from hail import agents_file as af
-from hail import cli, proof, tasks
+from hail import board, cli, proof, tasks
 from hail.app import make_app
 from hail.config import load_config
 from hail.hub import Hub, Request
 from hail.page import agents, jobs, launch, server
-from hail.store import default_store
+from hail.store import Store, Task, default_store
 
 
 @pytest.fixture
@@ -222,3 +222,20 @@ def test_old_jobs_left_out_are_said_and_failures_among_them_are_kept(page, monke
         store.add(f"t-{i}", 1, "echo", "user", "error" if i == 0 else "reply", "action", "x")
     told = page.get("state")[1]
     assert told["cut"] is True and {j["thread"] for j in told["jobs"]} == {"t-5", "t-4", "t-3", "t-0"}
+
+
+def test_a_job_written_while_the_list_is_read_never_leaves_it(tmp_path):
+    store = Store(tmp_path / "race.db")
+    task = Task(
+        "k-1", "working", {"thread": "t-race", "agent": "echo", "message": "hello"}, "", "", time.time(), time.time()
+    )
+    read = store.threads
+
+    def threads(*args, **kwargs):
+        found = read(*args, **kwargs)
+        store.add("t-race", 1, "user", "echo", "ask", "action", "hello")  # its worker writes at this very moment
+        return found
+
+    store.threads = threads
+    rows = board.thread_rows(store, 50, tasks={"t-race": task})
+    assert [(r.thread, r.state, r.title) for r in rows] == [("t-race", "running", "hello")]
