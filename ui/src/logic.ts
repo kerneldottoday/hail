@@ -22,10 +22,11 @@ export function route(hash: string): Route {
   return { page: page === "agents" || page === "inbox" ? page : "jobs", job: "" };
 }
 
-export function visible(jobs: Job[], view: View, agent: string): Job[] {
-  return jobs.filter((j) =>
-    (!agent || j.agents.includes(agent)) &&
-    (view === "all" || (view === "running" && j.state === "running") || (view === "check" && j.to_check) || (view === "unread" && j.unread)));
+// The open job stays in the list it was opened from, even once it is read.
+export function visible(jobs: Job[], view: View, agent: string, open = ""): Job[] {
+  return jobs.filter((j) => j.thread === open ||
+    ((!agent || j.agents.includes(agent)) &&
+    (view === "all" || (view === "running" && j.state === "running") || (view === "check" && j.to_check) || (view === "unread" && j.unread))));
 }
 
 // The pile: each row stands a step in front of the one above, so more rows leave less width for the
@@ -45,23 +46,27 @@ export function pile(width: number, count: number, step: number): { columns: num
 export function verdict(job: Opened, agent: Agent | undefined): string {
   const asked = job.lines.filter((l) => l.kind === "ask").at(-1);
   const who = job.target || "the agent";
-  const last = job.lines.at(-1);
-  const told = Boolean(job.note && last?.text.includes(job.note)); // the reason is the line just above: not twice
   const answered = job.lines.some((l) => l.kind === "reply" && l.id > (asked?.id ?? 0));
   switch (job.state) {
     case "running":
-      return `${who} is working. You can close this page: the answer will be here when you come back.`;
+      return `${who} is working. The job goes on if you close this page: type hail to come back to it.`;
     case "done":
       if (asked?.expect) return `The file is there, written during this job: ${asked.expect}. What is in it is yours to judge.`;
       if (asked?.mode === "advice") return "Answered. It was asked for advice, not to change anything.";
       return agent?.always_checked ? "Answered." : "Answered. This is the agent’s word: you gave hail no file to look for.";
     case "failed":
-      return `${told || !job.note ? "It did not work." : job.note}${answered ? "\nIts answer is kept above." : ""}`;
+      return `${job.note || "It did not work."}${answered ? "\nIts answer is kept below." : ""}`;
     case "uncertain":
-      return `${told || !job.note ? "No answer came back." : job.note}\nPart of the work may be done. Look at it before you send this again.`;
+      return `${job.note || "No answer came back."}\nPart of the work may be done. Look at it before you send this again.`;
     default:
       return "";
   }
+}
+
+// What to say aloud when the page has moved: the jobs that were working and no longer are.
+export function ended(before: Job[], after: Job[]): string {
+  const were = new Set(before.filter((j) => j.state === "running").map((j) => j.thread));
+  return after.filter((j) => were.has(j.thread) && j.state !== "running").map((j) => `${WORDS[j.state]}: ${j.title}`).join(". ");
 }
 
 export function news(jobs: Job[]): string {

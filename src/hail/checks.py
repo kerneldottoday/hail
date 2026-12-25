@@ -27,6 +27,7 @@ from .runner import (
     RETRY_PAUSE,
     SSH_FAILED,
     SSH_OPTIONS,
+    decode,
     local_env,
     remote_quote,
     remote_setup,
@@ -91,16 +92,7 @@ def _one(agent: Agent, check: Check, path: str | None, left: float, drop_env: Se
 
 def readable(raw: bytes, local: bool = False) -> str:
     """The end of the output: no terminal codes (they could split a secret), secrets masked, and only then cut."""
-    return redact(clean(_decode(raw, local))).strip()[-OUTPUT_CHARS:]
-
-
-def _decode(raw: bytes, local: bool) -> str:
-    if local and sys.platform == "win32":
-        try:
-            return raw.decode("utf-8")
-        except UnicodeDecodeError:
-            return raw.decode("oem", "replace")  # cmd.exe writes in the console's code page
-    return raw.decode("utf-8", "replace")
+    return redact(clean(decode(raw, local))).strip()[-OUTPUT_CHARS:]
 
 
 def _remote(agent: Agent, check: Check, path: str | None, limit: int) -> str:

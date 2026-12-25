@@ -59,6 +59,7 @@ export type Page = {
   wrong: string;
   agents: Agent[];
   jobs: Job[];
+  cut: boolean;
   first: string;
   feeds: boolean;
   machine: string;

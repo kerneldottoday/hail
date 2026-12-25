@@ -6,6 +6,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -203,9 +204,9 @@ def ask(
         started = time.monotonic()
         proc = _run(agent, inv)
         elapsed = time.monotonic() - started
-    raw = proc.stdout.decode("utf-8", errors="replace")
+    raw = decode(proc.stdout, not agent.is_remote)
     text = parse(agent.parser, raw)
-    err = proc.stderr.decode("utf-8", errors="replace").strip()[-500:]
+    err = decode(proc.stderr, not agent.is_remote).strip()[-500:]
     if _ssh_lost(agent, proc, elapsed):
         partial = f"\npartial output:\n{(text or raw.strip())[-PARTIAL_CHARS:]}" if raw.strip() else ""
         raise Uncertain(
@@ -220,6 +221,16 @@ def ask(
     if not body:
         raise AgentUnusable(f"'{agent.name}' returned only its footer, no answer (exit {proc.returncode})")
     return Reply(agent=agent.name, text=body, raw=raw, exit_code=proc.returncode, footer=footer)
+
+
+def decode(raw: bytes, local: bool) -> str:
+    """What a program printed, in the console's own letters when it is one of this Windows computer."""
+    if local and sys.platform == "win32":
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw.decode("oem", "replace")  # cmd.exe writes in the console's code page
+    return raw.decode("utf-8", "replace")
 
 
 def _ssh_failed_early(agent: Agent, proc: subprocess.CompletedProcess[bytes], elapsed: float) -> bool:

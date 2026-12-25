@@ -3,14 +3,14 @@ import { api, said } from "./api.ts";
 import type { Health } from "./types.ts";
 
 const AT_ONCE = 3, FRESH = 5 * 60_000;
-export type Known = Record<string, { health?: Health; busy: "" | "look" | "test"; at: number }>;
+export type Known = Record<string, { health?: Health; busy: "" | "look" | "test"; at: number; mark: string }>;
 
 export function doctor(show: (known: Known) => void) {
   let known: Known = {};
   let working = 0;
   const waiting: (() => Promise<void>)[] = [];
   const put = (name: string, change: Partial<Known[string]>) => {
-    known = { ...known, [name]: { busy: "", at: 0, ...known[name], ...change } };
+    known = { ...known, [name]: { busy: "", at: 0, mark: "", ...known[name], ...change } };
     show(known);
   };
   const next = () => {
@@ -34,7 +34,16 @@ export function doctor(show: (known: Known) => void) {
   };
   return {
     test: (name: string) => examine(name, true),
-    look: (names: string[]) => names.filter((n) => Date.now() - (known[n]?.at ?? 0) > FRESH).forEach((n) => examine(n, false)),
+    // `mark` moves when the agent has worked since: what was known about it is then out of date.
+    look: (agents: { name: string; mark: string }[], again: boolean) => {
+      for (const { name, mark } of agents) {
+        const was = known[name];
+        if (was && !(again && (was.mark !== mark || Date.now() - was.at > FRESH))) continue;
+        if (was?.busy) continue;
+        examine(name, false);
+        put(name, { mark });
+      }
+    },
     forget: (name: string) => { const { [name]: _, ...rest } = known; known = rest; show(known); },
   };
 }

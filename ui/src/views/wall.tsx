@@ -15,7 +15,7 @@ type Props = { page: Page; open: string; now: number; find: string; setFind: (te
 export function Wall({ page, open, now, find, setFind }: Props) {
   const [view, setView] = useState<View>("all");
   const [agent, setAgent] = useState("");
-  const jobs = visible(page.jobs, view, agent);
+  const jobs = visible(page.jobs, view, agent, open);
   const names = [...new Set(page.jobs.flatMap((j) => j.agents))].sort();
   const count = (v: View) => visible(page.jobs, v, agent).length;
   const views: [View, string][] = [["all", "All"], ["running", "Working"], ["check", "To check"], ["unread", "New"]];
@@ -40,12 +40,12 @@ export function Wall({ page, open, now, find, setFind }: Props) {
         )}
         <input id="find" type="search" placeholder="Search every job" aria-label="Search every job" value={find} onInput={(e) => setFind(e.currentTarget.value)} />
       </div>
-      {jobs.length ? <Pile jobs={jobs} open={open} now={now} /> : <p class="none">{find ? `Nothing about “${find}”.` : "Nothing here."}</p>}
+      {jobs.length ? <Pile jobs={jobs} open={open} now={now} cut={page.cut && !find} /> : <p class="none">{find ? `Nothing about “${find}”.` : "Nothing here."}</p>}
     </section>
   );
 }
 
-function Pile({ jobs, open, now }: { jobs: Job[]; open: string; now: number }) {
+function Pile({ jobs, open, now, cut }: { jobs: Job[]; open: string; now: number; cut: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -91,6 +91,7 @@ function Pile({ jobs, open, now }: { jobs: Job[]; open: string; now: number }) {
               </li>
             ))}
           </ol>
+          {cut && <p class="soft">Older jobs are not listed: the search looks at all of them.</p>}
         </details>
       )}
     </div>

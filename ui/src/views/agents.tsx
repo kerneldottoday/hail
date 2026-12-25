@@ -1,11 +1,11 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, said } from "../api.ts";
 import type { Known } from "../health.ts";
 import { ago } from "../logic.ts";
 import type { Agent, Health, Page } from "../types.ts";
 import { FindAgents } from "./found.tsx";
 
-type Doctor = { test: (name: string) => void; look: (names: string[]) => void; forget: (name: string) => void };
+type Doctor = { test: (name: string) => void; forget: (name: string) => void };
 type Props = { page: Page; known: Known; doctor: Doctor; now: number; changed: (page: Page) => void; write: (agent: string) => void };
 
 const TONE: Record<Health["state"], string> = { ok: "done", new: "idle", doubt: "uncertain", fail: "failed" };
@@ -19,23 +19,22 @@ function sentence(h: Health, now: number): string {
 }
 
 export function Agents({ page, known, doctor, now, changed, write }: Props) {
-  useEffect(() => doctor.look(page.agents.map((a) => a.name)), [page.agents.length]);
-  const added = (next: Page, name: string) => { changed(next); doctor.look([name]); };
+  const head = useRef<HTMLHeadingElement>(null);
   return (
     <main class="plain" id="main">
-      <h1>Agents</h1>
+      <h1 ref={head} tabIndex={-1}>Agents</h1>
       <p class="lead">Who can take a job, here or on a machine you reach over SSH.</p>
       <div class="columns">
         <div class="cards">
           {page.agents.map((a) => (
             <Card key={a.name} agent={a} known={known[a.name]} now={now} test={() => doctor.test(a.name)} write={() => write(a.name)}
-              removed={(next) => { doctor.forget(a.name); changed(next); }} />
+              removed={(next) => { doctor.forget(a.name); changed(next); head.current?.focus(); }} />
           ))}
           {!page.agents.length && <p>No agent yet. Add the first one from this list.</p>}
         </div>
         <aside>
           <h2 class="over">Add an agent</h2>
-          <FindAgents page={page} added={added} />
+          <FindAgents page={page} added={changed} />
           <p class="soft">Everything is written in <code>{page.file}</code>. Checks, limits and who may ask whom are set there.</p>
         </aside>
       </div>
@@ -49,6 +48,8 @@ function Card({ agent: a, known, now, test, write, removed }: CardProps) {
   const [sure, setSure] = useState(false);
   const [wrong, setWrong] = useState("");
   const h = known?.health;
+  const confirm = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (sure) confirm.current?.focus(); }, [sure]);
   const facts: [string, string][] = [
     ["runs", a.host ? `on ${a.host}` : "on this computer"],
     ["advice", a.advice_enforced ? "read-only, enforced" : "an instruction only"],
@@ -71,7 +72,7 @@ function Card({ agent: a, known, now, test, write, removed }: CardProps) {
       <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {sure ? (
         <p class="sure">Remove {a.name}? Its jobs stay in the journal.
-          <button class="button" onClick={remove}>Remove</button><button class="link" onClick={() => setSure(false)}>Keep it</button></p>
+          <button ref={confirm} class="button" onClick={remove}>Remove</button><button class="link" onClick={() => setSure(false)}>Keep it</button></p>
       ) : (
         <p class="actions">
           <button class="button" onClick={write}>Give it a job</button>

@@ -17,8 +17,23 @@ export async function takeKey(): Promise<"in" | "used" | "none"> {
     if (!reply?.ok) return "used";
     key = ((await reply.json()) as { key: string }).key;
   }
+  key ??= sessionStorage.getItem(STORE) ? null : await fromAnotherTab();
   if (key) sessionStorage.setItem(STORE, key);
+  shareKey();
   return sessionStorage.getItem(STORE) ? "in" : "none";
+}
+
+// A job opened in a new tab: the tab it comes from hands the key over. Only pages of this very address can hear.
+const tabs = new BroadcastChannel("hail");
+function shareKey() {
+  tabs.addEventListener("message", (e) => { if (e.data === "key?") tabs.postMessage({ key: sessionStorage.getItem(STORE) }); });
+}
+function fromAnotherTab(): Promise<string | null> {
+  return new Promise((ok) => {
+    tabs.addEventListener("message", (e) => { if (e.data?.key) ok(String(e.data.key)); });
+    tabs.postMessage("key?");
+    setTimeout(() => ok(null), 400);
+  });
 }
 
 async function call<T>(path: string, body?: object, twice = !body): Promise<T> {

@@ -138,6 +138,7 @@ class Site(ThreadingHTTPServer):
             "wrong": wrong,
             "agents": agents.listing(config, self.store),
             "jobs": jobs.listing(self.store, config, find.strip()),
+            "cut": len(self.store.threads(jobs.LISTED + 1)) > jobs.LISTED,
             "first": first_choice(self.store, config) or "",
             "feeds": box.has_any(config),
             "machine": machine(),

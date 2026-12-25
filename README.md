@@ -74,7 +74,7 @@ hail is the small option: agents you already run, on this machine or any machine
 
 Type `hail`. The page opens in your browser and lives as long as the terminal it was started from; jobs already sent go on without it.
 
-- **Jobs.** Choose an agent, write the job, and name the file it must write if there is one. You can close everything: the answer will be there when you come back. A failed job gives its reason. An uncertain one asks you to look before it is sent again.
+- **Jobs.** Choose an agent, write the job, and name the file it must write if there is one. You can close everything: the answer will be there the next time you type `hail`. A failed job gives its reason. An uncertain one asks you to look before it is sent again.
 - **Agents.** Add those hail finds on this computer or on a server you reach over SSH, or any command that reads a message. Each card says whether the agent answers, what it may do in advice mode and how often it was called today. *Test* sends one short, real message.
 - **Inbox.** What agents that work on a schedule have delivered, and what they have planned.
 

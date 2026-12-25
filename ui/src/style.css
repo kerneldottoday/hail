@@ -17,6 +17,7 @@
 html { font: 400 17px/1.45 var(--sans); background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
 body { min-height: 100dvh; }
 b, strong, em { font-weight: 500; font-style: normal; }
+h1:focus { outline: 0; } /* focused by the page, never by the tab key */
 h1, h2, .name { font-family: var(--serif); font-weight: 600; line-height: 1.08; text-wrap: balance; }
 a { color: inherit; text-underline-offset: 3px; }
 ul, ol { list-style: none; }
@@ -90,7 +91,7 @@ main { grid-column: 2; grid-row: 2; }
 .big { --ink: #19210c; --paper: #f4eddb; --sheet: #f4eddb; color-scheme: light; }
 
 /* the pile */
-.wall { height: 100%; overflow: auto; min-width: 0; margin-top: -34px; }
+.wall { height: calc(100% + 66px); overflow: auto; min-width: 0; margin: -34px 0 -32px; }
 .sort { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; align-items: center; padding: 3px 3px 12px; }
 .views { display: flex; gap: 1.1rem; flex-wrap: wrap; }
 .views .link { text-decoration: none; border-bottom: 2px solid transparent; }
@@ -100,7 +101,8 @@ main { grid-column: 2; grid-row: 2; }
 .sort input { width: auto; flex: 1 1 170px; max-width: 300px; }
 .pile { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: calc(var(--step) - 2 * var(--rule)); padding: calc(var(--step) + 6px) calc(var(--rows) * var(--step) + 4px) 14px 4px; }
 .pile li { position: relative; left: calc(var(--behind) * (var(--step) - var(--rule))); min-width: 0; }
-.pile a { display: block; height: 100%; text-decoration: none; outline-offset: -5px; }
+.pile a { display: block; height: 100%; text-decoration: none; outline: 0; }
+.pile a:focus-visible .front { outline: 3px dashed var(--box); outline-offset: -9px; }
 .pile .crate { height: 100%; min-height: 186px; transition: translate .18s ease-out; }
 .pile .front { padding: 13px 15px 11px; display: flex; flex-direction: column; gap: .4rem; }
 .pile strong { font: 600 1.22rem/1.14 var(--serif); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -148,14 +150,14 @@ main { grid-column: 2; grid-row: 2; }
 
 /* reading */
 .sheet { border: var(--rule) solid var(--box); }
-.talk { position: relative; flex: 1 1 auto; min-height: 260px; overflow: auto; }
+.talk { position: relative; flex: 1 1 auto; min-height: 190px; overflow: auto; }
 .said { padding: .9rem 1.15rem 1rem; border-bottom: 1px solid var(--box); }
 .said h2 { font: 500 .92rem/1.4 var(--sans); display: flex; gap: .7rem; align-items: baseline; margin-bottom: .35rem; }
 .said h2 em { border: 1px solid; padding: 0 .35rem; font-size: .8rem; }
 .said time { margin-left: auto; color: var(--soft); font-weight: 400; font-size: .84rem; }
 .theirs { padding-left: 2.6rem; }
 .yours pre { font-family: var(--sans); font-size: 1rem; line-height: 1.45; }
-.verdict { padding: .9rem 1.15rem; white-space: pre-line; font-weight: 500; overflow-wrap: anywhere; }
+.verdict { white-space: pre-line; font-weight: 500; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; align-items: center; }
 
 /* agents, inbox */
@@ -202,13 +204,24 @@ details.panel { display: block; }
 .mail .off b { color: var(--soft); }
 .reading { min-height: 320px; }
 
+@media (max-height: 760px) and (min-width: 1081px) {
+  .jobs { padding-top: 50px; padding-bottom: 14px; }
+  .wall { height: calc(100% + 48px); margin-bottom: -14px; }
+  .big > .front { padding: 14px 22px; gap: .5rem; }
+  .big h1 { font-size: 1.6rem; }
+  .talk { min-height: 120px; }
+  .write { gap: .5rem; }
+  .write textarea { height: 3.6rem; }
+  #say- { height: 7rem; }
+}
+
 /* smaller screens ------------------------------------------------------------------------------- */
 @media (max-width: 1080px) {
   .jobs { grid-template-columns: minmax(0, 1fr); height: auto !important; gap: 52px; }
   .left { height: auto; max-width: none; }
   .big { max-height: none; }
   .talk { max-height: 62dvh; }
-  .wall { height: auto; overflow: visible; margin-top: 0; }
+  .wall { height: auto; overflow: visible; margin: 0; }
   .columns, .columns.even { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {

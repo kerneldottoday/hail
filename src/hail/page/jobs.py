@@ -19,7 +19,7 @@ from ..export import markdown
 from ..hub import Request
 from ..store import Store, Task
 
-LISTED = 120  # jobs sent to the page; a search looks at the whole journal
+LISTED, SCANNED = 120, 600  # jobs sent to the page, and looked at for those to check; a search covers them all
 WAITS = 7 * 3600  # seconds: longer than any answer is waited for
 MASKED = "[redacted]"  # see redact.py
 SEEN_KEY, SEEN_KEPT = "page_seen", 300
@@ -46,7 +46,9 @@ def stamp(store: Store, now: float | None = None) -> str:
 def listing(store: Store, config: Config, find: str = "") -> list[dict[str, Any]]:
     now = time.time()
     found = store.matching_threads(find)[0] if find else None
-    rows = _rows(store, config, now, LISTED, found)
+    every = _rows(store, config, now, SCANNED, found)
+    urgent = (board.RUNNING, board.CHECK)
+    rows = [r for i, r in enumerate(every) if i < LISTED or any(board.in_view(r, view, now) for view in urgent)]
     reasons = _reasons(store, [r.thread for r in rows if _unexplained(r)])
     seen = _seen(store, now)
     return [

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, chosen, CRATE, EMPTY, naming, news, pile, route, verdict, visible } from "../src/logic.ts";
+import { ago, chosen, CRATE, EMPTY, ended, naming, news, pile, route, verdict, visible } from "../src/logic.ts";
 import type { Agent, Job, Line, Opened } from "../src/types.ts";
 
 const job = (part: Partial<Job>): Job => ({ thread: "t-1", title: "x", agents: ["hermes"], state: "done", last_ts: 0, stopped: false, note: "", unread: false, to_check: false, ...part });
@@ -42,6 +42,7 @@ test("only what fits the filter is shown", () => {
   assert.equal(names("check", ""), "b");
   assert.equal(names("unread", ""), "c");
   assert.equal(names("all", "codex"), "b");
+  assert.equal(visible(all, "unread", "", "a").map((j) => j.thread).join(""), "ac"); // the open one stays
 });
 
 test("hail never claims a check it did not do", () => {
@@ -57,14 +58,18 @@ test("a failure gives its reason, and says whether the answer was kept", () => {
   const failed = { state: "failed" as const, note: "a.md is missing" };
   assert.match(verdict(opened({ ...failed, lines: [line({}), line({ id: 2, kind: "reply" })] }), undefined), /a\.md is missing[^]*kept/);
   assert.doesNotMatch(verdict(opened(failed), undefined), /kept/);
-  const said = [line({}), line({ id: 2, kind: "error", text: "a.md is missing" })];
-  assert.equal(verdict(opened({ ...failed, lines: said }), undefined), "It did not work."); // not the same words twice
   assert.match(verdict(opened({ state: "uncertain", note: "lost" }), undefined), /Look at it before/);
 });
 
 test("the tab counts results, not jobs still working", () => {
   assert.equal(news([job({ unread: true }), job({ unread: true, state: "running" })]), "(1) hail");
   assert.equal(news([job({})]), "hail");
+});
+
+test("a job that ends is said, one that starts or was already over is not", () => {
+  const before = [job({ thread: "a", state: "running" }), job({ thread: "b" }), job({ thread: "c", state: "running" })];
+  const after = [job({ thread: "a", state: "failed", title: "Prices" }), job({ thread: "b" }), job({ thread: "c", state: "running" }), job({ thread: "d" })];
+  assert.equal(ended(before, after), "Failed: Prices");
 });
 
 test("one message keeps one name until it is sent or changed", () => {

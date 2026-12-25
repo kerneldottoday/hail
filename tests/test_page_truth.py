@@ -1,6 +1,7 @@
 """The page never says more than hail knows, never loses an agent, and never shows its key to other users."""
 
 import json
+import sys
 import threading
 import time
 
@@ -203,3 +204,21 @@ def test_the_key_is_never_on_the_command_line_of_the_browser(agents_file, monkey
     link, key = opened
     assert "#ticket=" in link and key not in link
     assert f"#key={key}" in capsys.readouterr().out
+
+
+def test_a_windows_error_keeps_its_accents():
+    from hail.runner import decode
+
+    assert decode("exécutable".encode(), True) == decode("exécutable".encode(), False) == "exécutable"
+    if sys.platform == "win32":
+        assert "\ufffd" not in decode("exécutable".encode("oem"), True)
+
+
+def test_old_jobs_left_out_are_said_and_failures_among_them_are_kept(page, monkeypatch):
+    monkeypatch.setattr(jobs, "LISTED", 3)
+    store = default_store()
+    for i in range(6):
+        store.add(f"t-{i}", 1, "user", "echo", "ask", "action", "go")
+        store.add(f"t-{i}", 1, "echo", "user", "error" if i == 0 else "reply", "action", "x")
+    told = page.get("state")[1]
+    assert told["cut"] is True and {j["thread"] for j in told["jobs"]} == {"t-5", "t-4", "t-3", "t-0"}
