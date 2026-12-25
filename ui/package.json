@@ -1,0 +1,21 @@
+{
+  "name": "hail-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "types": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource/eb-garamond": "^5",
+    "@fontsource/ibm-plex-mono": "^5",
+    "@fontsource/jost": "^5",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

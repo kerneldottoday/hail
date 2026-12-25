@@ -154,3 +154,11 @@ def test_an_unknown_job_and_a_kept_copy(page):
     assert page.get("job", thread="t-nope")[0] == 409
     default_store().add("t-8", 1, "user", "echo", "ask", "action", "keep me")
     assert "keep me" in page.get("export", thread="t-8")[1]["text"]
+
+
+def test_an_opened_job_gives_the_same_reason_as_its_box(page):
+    store = default_store()
+    store.add("t-why", 1, "user", "echo", "ask", "action", "go")
+    store.add("t-why", 1, "echo", "user", "error", "action", "'echo' returned nothing (exit 3): ")
+    told = page.get("job", thread="t-why")[1]
+    assert told["note"] == row(page, "t-why")["note"] == "'echo' returned nothing (exit 3)"

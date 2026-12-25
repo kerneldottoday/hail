@@ -1,0 +1,59 @@
+import type { Found, Health, Listed, Nearby, Opened, Page, Plan, Report } from "./types.ts";
+
+export class Stopped extends Error {}
+const STORE = "hail-key";
+const WAITS = [300, 900]; // ms before asking again: a busy computer can miss a beat
+const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+// The key comes after the "#", is kept for this tab only, and leaves the address bar at once.
+export function takeKey(): boolean {
+  const given = new URLSearchParams(location.hash.slice(1)).get("key");
+  if (given) {
+    sessionStorage.setItem(STORE, given);
+    history.replaceState(null, "", location.pathname);
+  }
+  return Boolean(sessionStorage.getItem(STORE));
+}
+
+async function call<T>(path: string, body?: object, twice = !body): Promise<T> {
+  const headers = { "X-Hail-Key": sessionStorage.getItem(STORE) ?? "", ...(body && { "Content-Type": "application/json" }) };
+  for (let i = 0; ; i++) {
+    let reply: Response, told: T & { error?: string };
+    try {
+      reply = await fetch(`/api/${path}`, { method: body ? "POST" : "GET", headers, ...(body && { body: JSON.stringify(body) }) });
+      told = await reply.json();
+    } catch {
+      const wait = WAITS[i];
+      if (!twice || wait === undefined) throw new Stopped("hail does not answer: is its window still open in the terminal?");
+      await sleep(wait);
+      continue;
+    }
+    if (!reply.ok) throw new Error(told.error ?? "bad request");
+    return told;
+  }
+}
+
+const q = (name: string, params: Record<string, string>) => `${name}?${new URLSearchParams(params)}`;
+type Sent = { thread: string; task: string };
+
+export const api = {
+  stamp: () => call<{ stamp: string }>("stamp"),
+  state: (find: string) => call<Page>(q("state", { find })),
+  job: (thread: string) => call<Opened>(q("job", { thread })),
+  markdown: (thread: string) => call<{ text: string }>(q("export", { thread })),
+  // named by the page (ref): asked twice, it runs once
+  send: (what: { agent: string; message: string; expect: string; mode: string; thread: string; ref: string }) => call<Sent>("send", what, true),
+  again: (thread: string, ref: string) => call<Sent>("again", { thread, ref }),
+  close: (thread: string, yes: boolean) => call<object>("close", { thread, yes }, true),
+  health: (agent: string, ask: boolean) => call<Health>("health", { agent, ask }, !ask),
+  nearby: () => call<Nearby>("nearby"),
+  look: (host: string) => call<{ found: Found[] }>("look", { host }, true),
+  add: (what: object) => call<Page>("add", what),
+  remove: (agent: string) => call<Page>("remove", { agent }),
+  inbox: () => call<Listed<Report>>("inbox"),
+  planned: () => call<Listed<Plan>>("planned"),
+  read: (agent: string, id: string) => call<{ text: string }>("read", { agent, id }, true),
+  clear: () => call<Listed<Report>>("clear", {}, true),
+};
+
+export const said = (e: unknown) => (e instanceof Error ? e.message : String(e));

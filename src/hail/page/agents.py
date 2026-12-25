@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shlex
 import shutil
@@ -165,4 +164,12 @@ def _field(body: Mapping[str, Any], key: str) -> str:
 
 
 def where() -> dict[str, str]:
-    return {"file": str(config_path()), "folder": os.getcwd()}
+    return {"file": _short(config_path()), "folder": _short(Path.cwd())}
+
+
+def _short(path: Path) -> str:
+    """As people write it: ~ for your own folder."""
+    try:
+        return str(Path("~") / path.relative_to(Path.home()))
+    except (ValueError, RuntimeError):  # elsewhere, or a user without a home
+        return str(path)

@@ -43,13 +43,13 @@ def listing(store: Store, config: Config, find: str = "") -> list[dict[str, Any]
     now = time.time()
     found = store.matching_threads(find)[0] if find else None
     rows = _rows(store, config, now, LISTED, found)
-    reasons = _reasons(store, [r.thread for r in rows if r.state in (board.FAILED, board.UNSURE) and not r.note])
+    reasons = _reasons(store, [r.thread for r in rows if _unexplained(r)])
     seen = _seen(store, now)
     return [
         {
             **asdict(r),
             "title": PROMISE_IN_TITLE.sub("", r.title),
-            "note": r.note or reasons.get(r.thread, ""),
+            "note": (r.note or reasons.get(r.thread, "")).rstrip(" :"),
             "unread": r.others_ts > max(seen["since"], seen["threads"].get(r.thread, 0)),
             "to_check": board.in_view(r, board.CHECK, now),
         }
@@ -61,6 +61,15 @@ def _rows(store: Store, config: Config, now: float, limit: int, among: frozenset
     recent = board.recent_tasks(store, now)
     waiting = board.pending(store, config, now, recent).threads
     return board.thread_rows(store, limit, among=among, waiting=waiting, tasks=recent)
+
+
+def _unexplained(row: ThreadRow) -> bool:
+    return row.state in (board.FAILED, board.UNSURE) and not row.note
+
+
+def _why(store: Store, row: ThreadRow) -> str:
+    note = _reasons(store, [row.thread]).get(row.thread, "") if _unexplained(row) else row.note
+    return note.rstrip(" :")
 
 
 def _reasons(store: Store, threads: list[str]) -> dict[str, str]:
@@ -84,7 +93,7 @@ def opened(store: Store, config: Config, thread: str) -> dict[str, Any]:
     return {
         "thread": thread,
         "state": rows[0].state if rows else board.IDLE,
-        "note": rows[0].note if rows else "",
+        "note": _why(store, rows[0]) if rows else "",
         "stopped": store.is_stopped(thread),
         "lines": lines or ([_unwritten(task)] if task else []),
         "target": board.reply_target(messages) or (str(task.request.get("agent") or "") if task else ""),
