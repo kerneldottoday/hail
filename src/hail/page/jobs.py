@@ -20,6 +20,8 @@ from ..hub import Request
 from ..store import Store, Task
 
 LISTED = 120  # jobs sent to the page; a search looks at the whole journal
+WAITS = 7 * 3600  # seconds: longer than any answer is waited for
+MASKED = "[redacted]"  # see redact.py
 SEEN_KEY, SEEN_KEPT = "page_seen", 300
 PROMISE = re.compile(
     re.escape(proof.instruction("\0")).replace(re.escape("\0"), r"(?P<path>[^\n]*)") + r"\s*\Z"
@@ -35,7 +37,9 @@ def stamp(store: Store, now: float | None = None) -> str:
     """Moves when something the page shows about jobs has moved. Also where dead workers are noticed."""
     tasks.reap(store)
     top, sent, closed = store.marks()
-    turning = int((time.time() if now is None else now) // 20) if store.count_active_tasks() else 0
+    now = time.time() if now is None else now
+    waiting = store.count_active_tasks() or store.unanswered(now - WAITS)  # what is waited for goes stale by itself
+    turning = int(now // 20) if waiting else 0
     return f"{top}-{sent}-{closed}-{turning}"
 
 
@@ -183,7 +187,7 @@ def _last_request(store: Store, thread: str) -> Request | None:
             r = task.request
             words, agent = str(r["message"]), str(r["agent"])
             return Request(words, agent, thread=thread, mode=r.get("mode"), expect=r.get("expect"))
-    if not asks:
+    if not asks or MASKED in asks[-1].text:  # the journal hid a secret: this is no longer what you wrote
         return None
     line = _told({"kind": "ask", "text": asks[-1].text})
     return Request(line["text"], asks[-1].recipient, thread=thread, mode=asks[-1].mode, expect=line["expect"] or None)

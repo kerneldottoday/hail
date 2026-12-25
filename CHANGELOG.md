@@ -15,12 +15,16 @@ All notable changes to hail. Versions follow [semantic versioning](https://semve
 ### Changed
 
 - In a script, a pipe or an agent, `hail` alone still prints its help. Only a person in a terminal gets the page
-- `open` is now a command: an agent can no longer be called that
+- `open` is now a command: an agent can no longer be called that. If one of yours is, rename it in the agents file
+- `hail <agent>` writes the answer in the journal once the promised file and the checks have been looked at, not before
 
 ### Fixed
 
 - `hail add` could break the agents file when the name was already the alias of another agent. The new file is now read back before it replaces the old one
 - `hail jobs` left out the jobs of a `feed_command` that does not say whether they are enabled
+
+- A job was shown as answered while hail was still checking its file or running its checks, and stayed so when its worker died in the middle
+- Two agents added at the same moment: one of them could be lost
 
 ### Security
 

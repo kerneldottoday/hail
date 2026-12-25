@@ -156,7 +156,16 @@ function Rail({ page, at }: { page: Page; at: string }) {
   );
 }
 
-const root = document.getElementById("app");
-if (root) {
-  render(takeKey() ? <App /> : <main class="alone"><h1>hail</h1><p>This page opens from a terminal. Type <code>hail</code> there.</p></main>, root);
+function Outside({ used }: { used: boolean }) {
+  return (
+    <main class="alone">
+      <h1>hail</h1>
+      {used ? <p>This link has already been used. Open the address written in your terminal.</p> : <p>This page opens from a terminal. Type <code>hail</code> there.</p>}
+    </main>
+  );
 }
+
+const root = document.getElementById("app");
+// A new address pasted in this tab only changes what follows the "#": start again with it.
+addEventListener("hashchange", () => { if (/^#(key|ticket)=/.test(location.hash)) location.reload(); });
+void takeKey().then((way) => { if (root) render(way === "in" ? <App /> : <Outside used={way === "used"} />, root); });

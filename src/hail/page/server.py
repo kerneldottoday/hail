@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -80,6 +80,8 @@ class Site(ThreadingHTTPServer):
     def __init__(self, store: Store, template: str, port: int = 0) -> None:
         self.store, self.template = store, template
         self.key, self.page = secrets.token_urlsafe(32), load_page()
+        self.ticket = secrets.token_urlsafe(32)
+        self.once = Lock()
         try:
             super().__init__(("127.0.0.1", port), Handler)
         except OSError:
@@ -107,6 +109,14 @@ class Site(ThreadingHTTPServer):
         }
 
     # what the page asks ---------------------------------------------------------------------------
+
+    def enter(self, given: str) -> str | None:
+        """The session key, once, for the ticket given to the browser."""
+        with self.once:
+            if not self.ticket or not hmac.compare_digest(given.encode("utf-8", "replace"), self.ticket.encode()):
+                return None
+            self.ticket = ""
+            return self.key
 
     def app(self) -> App:
         return make_app()
@@ -200,14 +210,15 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, status: int, value: object) -> None:
         self._send(status, "application/json", json.dumps(value, ensure_ascii=False).encode("utf-8", "replace"))
 
+    def _from_here(self) -> bool:
+        """The right address (no DNS trick), and no other site."""
+        own = self.headers.get("Host") == self.server.host
+        return own and self.headers.get("Origin") in (None, f"http://{self.server.host}")
+
     def _ours(self) -> bool:
-        """The right address (no DNS trick), our own page, and the session key."""
+        """Our own page, with the session key."""
         given = self.headers.get(KEY, "")
-        return (
-            self.headers.get("Host") == self.server.host
-            and self.headers.get("Origin") in (None, f"http://{self.server.host}")
-            and hmac.compare_digest(given.encode("utf-8", "replace"), self.server.key.encode())
-        )
+        return self._from_here() and hmac.compare_digest(given.encode("utf-8", "replace"), self.server.key.encode())
 
     def do_GET(self) -> None:
         if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
@@ -225,6 +236,9 @@ class Handler(BaseHTTPRequestHandler):
         raw = self._given()
         if raw is None:
             return self._json(400, {"error": "bad request"})
+        if self.path == "/api/enter" and self._from_here():
+            key = self.server.enter(raw.decode("utf-8", "replace"))
+            return self._json(200, {"key": key}) if key else self._json(403, {"error": "this link was already used"})
         if not self._ours() or self.headers.get("Content-Type") != "application/json":
             return self._json(403, {"error": "this page is not open any more: run hail again"})
         try:
@@ -261,6 +275,8 @@ class Running:
         self.site, self.thread = site, thread
         # After the "#": never sent over the network, never in a log.
         self.address = f"http://{site.host}/#key={site.key}"
+        # For the browser hail starts: other users of this computer can read its command line. Works once.
+        self.link = f"http://{site.host}/#ticket={site.ticket}"
 
     def wait(self) -> None:
         try:

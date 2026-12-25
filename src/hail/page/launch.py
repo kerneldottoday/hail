@@ -31,7 +31,7 @@ def cmd_open(argv: list[str], template: str) -> int:
             number = running.site.server_address[1]
             print(f"From your own computer: ssh -L {number}:127.0.0.1:{number} <this server>, then open that address.")
         elif browser:
-            webbrowser.open(running.address)
+            webbrowser.open(running.link)
         print("Keep this window open. Ctrl+C closes the page; jobs already sent go on.", flush=True)
         running.wait()
     return 0

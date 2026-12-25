@@ -9,6 +9,7 @@ from __future__ import annotations
 import errno
 import os
 import sys
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -71,6 +72,29 @@ def hold(path: Path) -> Iterator[None]:
         if fd is not None:
             os.close(fd)  # Windows refuses to delete an open file
             _remove(path)
+
+
+@contextmanager
+def turn(path: Path, patience: float) -> Iterator[bool]:
+    """Wait until nobody else holds ``path``, then hold it. False when it never came free: nothing is held then.
+
+    The file stays: removing it would let two others each lock their own copy of it.
+    """
+    until = time.monotonic() + patience
+    while True:
+        try:
+            fd = _take(path)
+            break
+        except AlreadyHeld:
+            if time.monotonic() > until:
+                yield False
+                return
+            time.sleep(0.02)
+    try:
+        yield True
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def held(path: Path) -> bool | None:

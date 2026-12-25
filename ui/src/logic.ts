@@ -70,15 +70,20 @@ export function news(jobs: Job[]): string {
 }
 
 // The same message sent twice must be one job: its name only changes when the message does.
-export function naming(random: () => string = () => crypto.randomUUID()): { of: (what: object) => string; done: () => void } {
-  let last = { what: "", name: "" };
+// `keep` lets the name outlive the page: a message whose answer got lost may be sent again after a reload.
+type Keep = { read: () => string | null; write: (text: string) => void };
+export function naming(keep?: Keep, random: () => string = () => crypto.randomUUID()): { of: (what: object) => string; done: () => void } {
+  const none = { what: "", name: "" };
+  let last = none;
+  try { last = { ...none, ...JSON.parse(keep?.read() ?? "{}") }; } catch { /* unreadable: a new name */ }
+  const set = (next: typeof none) => { last = next; keep?.write(JSON.stringify(next)); };
   return {
     of(what) {
       const now = JSON.stringify(what);
-      if (now !== last.what) last = { what: now, name: `page-${random()}` };
+      if (now !== last.what) set({ what: now, name: `page-${random()}` });
       return last.name;
     },
-    done() { last = { what: "", name: "" }; },
+    done: () => set(none),
   };
 }
 

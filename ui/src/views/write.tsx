@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, said } from "../api.ts";
 import { chosen, EMPTY, naming } from "../logic.ts";
 import type { Agent, Draft, Page } from "../types.ts";
@@ -19,7 +19,10 @@ export function Write({ page, thread = "", to = "", prefer = "", sent }: Props) 
   const [draft, setDraft] = useState<Draft>(() => load(thread));
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
-  const names = useRef(naming());
+  const names = useMemo(() => {
+    const at = `hail-sent-${thread}`;
+    return naming({ read: () => sessionStorage.getItem(at), write: (text) => sessionStorage.setItem(at, text) });
+  }, [thread]);
   const area = useRef<HTMLTextAreaElement>(null);
   const change = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }));
   const agent = to ? page.agents.find((a) => a.name === to) : chosen(draft, page.agents, page.first);
@@ -35,8 +38,8 @@ export function Write({ page, thread = "", to = "", prefer = "", sent }: Props) 
     setWrong("");
     const what = { agent: agent.name, message: draft.message, expect, mode: draft.advice ? "advice" : "action", thread };
     try {
-      const { thread: at } = await api.send({ ...what, ref: names.current.of(what) });
-      names.current.done();
+      const { thread: at } = await api.send({ ...what, ref: names.of(what) });
+      names.done();
       const blank = { ...EMPTY, agent: draft.agent };
       sessionStorage.setItem(kept(thread), JSON.stringify(blank)); // now: this box may be gone before it is drawn again
       setDraft(blank);

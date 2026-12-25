@@ -97,7 +97,7 @@ def test_hail_alone_in_a_terminal_opens_the_page(monkeypatch, capsys):
     seen = Closed(monkeypatch)
     monkeypatch.setattr(launch, "by_hand", lambda: True)
     assert cli.main([]) == 0
-    assert seen.opened and seen.opened[0].startswith("http://127.0.0.1:") and "#key=" in seen.opened[0]
+    assert seen.opened and seen.opened[0].startswith("http://127.0.0.1:") and "#ticket=" in seen.opened[0]
     assert "Ctrl+C" in capsys.readouterr().out
 
 

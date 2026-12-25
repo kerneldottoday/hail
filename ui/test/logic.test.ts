@@ -69,13 +69,25 @@ test("the tab counts results, not jobs still working", () => {
 
 test("one message keeps one name until it is sent or changed", () => {
   let n = 0;
-  const names = naming(() => String(++n));
+  const names = naming(undefined, () => String(++n));
   const first = names.of({ message: "a" });
   assert.equal(names.of({ message: "a" }), first);
   assert.notEqual(names.of({ message: "b" }), first);
   const again = names.of({ message: "a" });
   names.done();
   assert.notEqual(names.of({ message: "a" }), again);
+});
+
+test("a message whose answer got lost keeps its name over a reload", () => {
+  let kept: string | null = null;
+  const keep = { read: () => kept, write: (text: string) => { kept = text; } };
+  const before = naming(keep).of({ message: "a" });
+  assert.equal(naming(keep).of({ message: "a" }), before);
+  const sent = naming(keep);
+  sent.done();
+  assert.notEqual(naming(keep).of({ message: "a" }), before);
+  kept = "{broken";
+  assert.match(naming(keep).of({ message: "a" }), /^page-/);
 });
 
 test("a job goes to the agent chosen, else the last one used, else the first", () => {

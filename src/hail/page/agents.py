@@ -16,7 +16,7 @@ from ..config import LOCAL_HOSTS, Agent, Config, ConfigError, config_path, parse
 from ..errors import HailError, NotFound, UsageError
 from ..presets import PRESETS
 from ..rules import matching
-from ..runner import ssh_run
+from ..runner import CMD_SHIM_SUFFIXES, MESSAGE, ssh_run
 from ..store import DAY, Store
 
 LABELS = {
@@ -79,12 +79,19 @@ def health(app: App, name: str, ask: bool) -> dict[str, Any]:
 def nearby(config: Config) -> dict[str, Any]:
     """Agents installed on this computer that hail does not know yet, and the servers you already reach."""
     known = {a.preset for a in config.agents.values() if a.host is None}
-    here = [p for p in PRESETS if p != "command" and p not in known and shutil.which(p)]
+    here = [p for p in PRESETS if p != "command" and p not in known and _reachable(p)]
     return {
         "here": [{"preset": p, "label": LABELS[p], "name": free_name(config, p), "bin": "", "host": ""} for p in here],
         "hosts": ssh_hosts(),
         "presets": [{"preset": p, "label": LABELS[p]} for p in PRESETS],
     }
+
+
+def _reachable(preset: str) -> bool:
+    """Installed, and able to receive a message (see runner.build: not through a Windows batch file)."""
+    found = shutil.which(preset)
+    inline = MESSAGE in PRESETS[preset].argv
+    return bool(found) and not (inline and str(found).lower().endswith(CMD_SHIM_SUFFIXES))
 
 
 def look(config: Config, host: str) -> list[dict[str, str]]:

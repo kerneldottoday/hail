@@ -106,7 +106,7 @@ def _ended_since(ts: float, task: Task | None) -> bool:
 def _limit(agent: Agent | None, background: bool) -> int:
     if agent is None:
         return DEFAULT_TIMEOUT
-    return agent.task_timeout if background else agent.timeout
+    return agent.task_timeout if background else agent.timeout + (agent.check_timeout if agent.checks else 0)
 
 
 def thread_rows(
@@ -147,8 +147,12 @@ def _row(
     if task and task.status != "completed":
         never_written = task.created > last  # a follow-up the journal does not have (yet, or ever)
         lost = bool(asked) and task.created <= asked <= task.updated and not waiting
-        if never_written or lost:
-            state, note = TASK_STATES.get(task.status, UNSURE), task.error
+        # The answer is in the journal before hail has looked at the work: only the task knows what came of it.
+        latest = max((e.ts for e in events if e.kind == "ask"), default=0.0)
+        now = TASK_STATES.get(task.status, UNSURE)
+        differs = now != state and (now == RUNNING or task.updated >= latest)
+        if never_written or lost or differs:
+            state, note = now, task.error
             last = max(last, task.created)
     title = one_line(opening.get(first.id, "")) if first else ""
     return ThreadRow(

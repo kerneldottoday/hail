@@ -6,13 +6,19 @@ const WAITS = [300, 900]; // ms before asking again: a busy computer can miss a 
 const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 // The key comes after the "#", is kept for this tab only, and leaves the address bar at once.
-export function takeKey(): boolean {
-  const given = new URLSearchParams(location.hash.slice(1)).get("key");
-  if (given) {
-    sessionStorage.setItem(STORE, given);
-    history.replaceState(null, "", location.pathname);
+// The browser hail starts gets a ticket instead, changed for the key once: a command line can be read by others.
+export async function takeKey(): Promise<"in" | "used" | "none"> {
+  const given = new URLSearchParams(location.hash.slice(1));
+  const ticket = given.get("ticket");
+  let key = given.get("key");
+  if (key || ticket) history.replaceState(null, "", location.pathname);
+  if (ticket) {
+    const reply = await fetch("/api/enter", { method: "POST", body: ticket }).catch(() => null);
+    if (!reply?.ok) return "used";
+    key = ((await reply.json()) as { key: string }).key;
   }
-  return Boolean(sessionStorage.getItem(STORE));
+  if (key) sessionStorage.setItem(STORE, key);
+  return sessionStorage.getItem(STORE) ? "in" : "none";
 }
 
 async function call<T>(path: string, body?: object, twice = !body): Promise<T> {

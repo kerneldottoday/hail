@@ -148,9 +148,21 @@ class Hub:
         except HailError as exc:
             self._log(ctx, "uncertain" if isinstance(exc, Uncertain) else "error", str(exc), reverse=True)
             raise
-        self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
+        # In the background the task says "working" until the work is checked, so the answer is kept at once.
+        # Otherwise only the journal can say it: an answer written there now would pass for a job well done.
+        later = reply.ok and not req.background
+        if not later:
+            self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
         footer = reply.footer if sender == USER else ""  # an agent's costs and balance stay with you
-        verdict = self._verify(agent, req.expect, mode, started) if reply.ok else proof.Verdict()
+        try:
+            verdict = self._verify(agent, req.expect, mode, started) if reply.ok else proof.Verdict()
+        except BaseException:  # Ctrl+C while the work was being checked
+            if later:
+                self._log(ctx, "reply", reply.text, reverse=True)
+            self._log(ctx, "uncertain", "the agent answered, but hail was stopped before it had checked", reverse=True)
+            raise
+        if later:
+            self._log(ctx, "reply", reply.text, reverse=True)
         outcome = Outcome(
             thread,
             ctx.hop,
