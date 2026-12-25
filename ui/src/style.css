@@ -51,7 +51,7 @@ button:disabled { cursor: default; opacity: .5; }
 .rail nav a { text-decoration: none; padding: .15rem 0; border-bottom: 2px solid transparent; }
 .rail nav a:hover, .rail nav [aria-current] { border-color: currentColor; }
 .rail nav b { margin-left: .5rem; background: #9cb39c; color: #11150a; padding: 0 .45rem; font-size: .84rem; }
-.rail footer { margin-top: auto; font-size: .84rem; line-height: 1.35; color: #b3ad96; display: grid; gap: .6rem; }
+.rail .about { margin-top: auto; font-size: .84rem; line-height: 1.35; color: #b3ad96; display: grid; gap: .6rem; }
 .rail :focus-visible, .skip:focus { outline-color: #e9e0c8; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 12px; top: 8px; background: var(--rail); padding: .2rem .5rem; z-index: 9; }
@@ -199,7 +199,7 @@ details.panel { display: block; }
 .mail .unread b::before { content: ""; display: inline-block; width: .6rem; height: .6rem; background: #8ba68d; border: 1px solid var(--line); margin-right: .5rem; }
 .mail .line { grid-column: 1 / 3; font-size: .9rem; color: var(--soft); }
 .mail [aria-pressed="true"], .mail button:hover { background: color-mix(in srgb, var(--ink) 10%, var(--sheet)); }
-.mail .off { opacity: .75; }
+.mail .off b { color: var(--soft); }
 .reading { min-height: 320px; }
 
 /* smaller screens ------------------------------------------------------------------------------- */
@@ -218,7 +218,7 @@ details.panel { display: block; }
   .rail .name { font-size: 1.8rem; }
   .rail nav { display: flex; gap: 1.1rem; margin: 0; }
   .rail nav a { padding: .4rem 0; }
-  .rail footer { display: none; }
+  .rail .about { display: none; }
   .banner { padding: .6rem 18px; }
   .jobs { padding: 34px 14px 24px 18px; }
   .plain { padding: 22px 18px 40px; }

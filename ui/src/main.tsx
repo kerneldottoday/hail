@@ -51,6 +51,7 @@ function App() {
   }, []);
 
   useEffect(() => { void refresh(); }, [at.job, refresh]);
+  useEffect(() => { window.scrollTo(0, 0); }, [at.page, at.job]); // on a phone the job opens above the boxes
   useEffect(() => { const wait = setTimeout(() => void refresh(), 180); return () => clearTimeout(wait); }, [find, refresh]);
   useEffect(() => {
     const moved = () => { setAt(route(location.hash)); setNow(Date.now() / 1000); };
@@ -147,10 +148,10 @@ function Rail({ page, at }: { page: Page; at: string }) {
           <a key={key} href={`#${key}`} aria-current={at === key ? "page" : undefined}>{word}{n > 0 && <b>{n}<span class="unseen"> new</span></b>}</a>
         ))}
       </nav>
-      <footer>
+      <div class="about">
         <p>{page.machine ? `Running on ${page.machine}.` : "Only this computer can open this page."}</p>
         <p><a href={SOURCE} target="_blank" rel="noreferrer">hail {page.version}</a></p>
-      </footer>
+      </div>
     </header>
   );
 }
