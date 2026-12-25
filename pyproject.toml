@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hail-agent"
-version = "0.12.0"
+version = "1.0.0"
 description = "Hand a job to any AI agent (Hermes, OpenClaw, Claude Code, Codex, any CLI), here or over SSH. The result comes back, or you know why."
 readme = "README.md"
 license = "MIT"
@@ -13,7 +13,9 @@ authors = [{ name = "kerneldottoday" }]
 keywords = ["ai-agents", "mcp", "ssh", "hermes", "openclaw", "claude-code", "cli"]
 dependencies = ["tomli>=2; python_version < '3.11'"]
 classifiers = [
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
+  "Environment :: Web Environment",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Topic :: Software Development",
@@ -25,6 +27,7 @@ Issues = "https://github.com/kerneldottoday/hail/issues"
 
 [project.scripts]
 hail = "hail.cli:main"
+hail-agent = "hail.cli:main"  # so that `uvx hail-agent` works without installing anything
 
 [project.optional-dependencies]
 tui = ["textual>=8.2.5,<9"]
@@ -32,6 +35,9 @@ dev = ["pytest>=8", "pytest-cov>=5", "textual>=8.2.5,<9"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hail"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/README.md", "/CHANGELOG.md", "/INSTALL.md", "/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

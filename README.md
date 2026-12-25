@@ -1,10 +1,14 @@
 # hail
 
-![hail in 32 seconds: an agent says the report is saved, hail finds the file missing; a worker is killed, hail says uncertain; a finished job wakes Claude Code; every thread in one screen](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
+![The page of hail: on the left the box where a job is written, on the right the jobs already sent, each one a box coloured by how it ended](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/page.png)
 
-*What hail prints is real, shortened to fit; the agents are stand-ins.*
+**Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your browser, your terminal, Claude Code or any MCP client.
 
-**Hand a job to any AI agent, on any machine you reach over SSH. The result comes back, or you know why.** One command to reach Hermes, OpenClaw, Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, goose, a local Ollama model or any CLI agent, on this machine or on a server over SSH, from your terminal, from Claude Code or from any MCP client.
+```bash
+uvx hail-agent     # or: uv tool install hail-agent, then: hail
+```
+
+A page opens in your browser. It finds the agents installed on your computer, you write what needs doing, and [each job becomes a box whose colour says how it ended](#the-page). Everything on it can also be done from the command line:
 
 ```bash
 hail hermes "Is the nightly scraper still running? One line."
@@ -31,7 +35,7 @@ The first two, in a plain terminal ([how it is recorded](https://github.com/kern
 
 ![A terminal: the agent says the report is written, hail answers that the file is missing, then a background worker is killed and hail says the job is uncertain](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/proof.gif)
 
-No copy-paste between chat windows. No new server, no open port, no runtime dependency (only `tomli` on Python 3.10): hail rides on the SSH access you already have.
+No copy-paste between chat windows. No service to deploy, no port open to the network, no runtime dependency (only `tomli` on Python 3.10): hail rides on the SSH access you already have.
 
 ## Why
 
@@ -43,12 +47,12 @@ So hail does three things:
 - **It checks, instead of taking the agent's word.** With `--expect`, the file must exist on the agent's machine, have content and date from this request. What is in it is yours to judge, and a mistake you found once can become a check that hail runs every time.
 - **It says when it does not know.** `uncertain` means "look before you send it again", and sending it again with the same `--ref` does not start it a second time.
 
-It stays small: a thin, auditable bridge (about 6,000 lines of Python, standard library only; the optional keyboard screen adds Textual) over the SSH access you already have. Your agents can use it too, to consult each other with loop guards and a journal.
+It stays small: a thin, auditable bridge (about 8,000 lines of Python, standard library only, and a page that weighs 130 KB) over the SSH access you already have. Your agents can use it too, to consult each other with loop guards and a journal.
 
 | | hail | Agent dashboards | Per-agent MCP bridges |
 |---|---|---|---|
 | Extra server | none | yes (web app + DB) | yes (HTTP + OAuth) |
-| Network exposure | SSH only | web UI | agent API exposed |
+| Network exposure | SSH only (the page answers this computer alone) | web UI | agent API exposed |
 | Agents | any CLI agent | supported runtimes | one agent each |
 | Install | one command | Docker / Node | Docker |
 
@@ -66,6 +70,24 @@ Checked on 9 November 2026. Each one solves a neighbouring problem; pick the one
 
 hail is the small option: agents you already run, on this machine or any machine you reach over SSH, from the shell, an MCP client or Telegram, with no server to deploy and nothing exposed beyond SSH. herdr keeps an agent's terminal running and lets you read its screen; hail sends a message and hands back the answer alone (`--json`, exit codes), which is what another agent needs. They work together: an agent in a herdr pane can consult the others through hail's MCP server.
 
+## The page
+
+Type `hail`. The page opens in your browser and lives as long as the terminal it was started from; jobs already sent go on without it.
+
+- **Jobs.** Choose an agent, write the job, and name the file it must write if there is one. You can close everything: the answer will be there when you come back. A failed job gives its reason. An uncertain one asks you to look before it is sent again.
+- **Agents.** Add those hail finds on this computer or on a server you reach over SSH, or any command that reads a message. Each card says whether the agent answers, what it may do in advice mode and how often it was called today. *Test* sends one short, real message.
+- **Inbox.** What agents that work on a schedule have delivered, and what they have planned.
+
+`hail open --port 8800 --no-browser` chooses the port and leaves the browser alone. On a server, run `hail` over SSH: it prints the `ssh -L` line that brings its page to your computer.
+
+It listens on 127.0.0.1 only, needs a key made at each start, refuses what comes from another site, loads nothing from the internet, and shows what an agent wrote as plain text. Agents cannot open it, and in a script or a pipe `hail` alone prints its help.
+
+## In a terminal, for real
+
+![hail in 32 seconds: an agent says the report is saved, hail finds the file missing; a worker is killed, hail says uncertain; a finished job wakes Claude Code; every thread in one screen](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/demo.gif)
+
+*What hail prints is real, shortened to fit; the agents are stand-ins.*
+
 ## Install
 
 ### Solo (any terminal)
@@ -75,12 +97,11 @@ uv tool install hail-agent
 # or
 pipx install hail-agent
 # latest main: uv tool install git+https://github.com/kerneldottoday/hail
-# with the keyboard screen (hail tui, adds Textual): uv tool install 'hail-agent[tui]'
 ```
 
 Python 3.10+. The distribution name `hail-agent` is unrelated to the
 [Hail](https://hail.is) genomics library, which also imports as `hail`. Install with
-`uv tool` or `pipx` (isolated environments) so the two never collide. Then:
+`uv tool` or `pipx` (isolated environments) so the two never collide. Then type `hail` and add your agents on the page, or do it here:
 
 ```bash
 hail add hermes --preset hermes --host my-vps --set 'bin=~/.local/bin/hermes'
@@ -204,6 +225,7 @@ Every setting that is not a known key (`bin`, `agent_id`, `session`, `max_turns`
 ## Commands
 
 ```
+hail                       open the page in your browser (hail open [--port N] [--no-browser])
 hail <agent> "message"     ask an agent (or pipe the message on stdin)
     [--json] [--thread T] [--mode advice|action] [--from NAME] [--hop N]
 hail ask --skill S "msg"   ask the cheapest agent that has skill S
@@ -376,31 +398,7 @@ Every exchange between agents is posted in its thread's topic, with API keys, to
 
 ## Keyboard screen: `hail tui`
 
-`uv tool install 'hail-agent[tui]'` adds [Textual](https://textual.textualize.io) (hail itself stays dependency-free), then `hail tui`:
-
-![hail tui: the threads, the open one with its answer, and the box to write to an agent at the bottom](https://raw.githubusercontent.com/kerneldottoday/hail/main/docs/tui.gif)
-
-It opens on a box at the bottom. Type, press enter: the message goes to the agent named on the box, as a background task, so the screen never waits. The thread shows up above at once, and so does its answer:
-
-| mark | the thread |
-| --- | --- |
-| `⟳` | is waiting for an answer |
-| `✓` | was answered |
-| `✗` | failed (the agent, a missing file, a check, a refusal) |
-| `?` | is uncertain: no answer came back, the work may have been done |
-
-- arrows move, `enter` opens, `esc` goes back, `tab` changes zone. The bottom line gives the keys that matter where you are, `?` (or `F1`) gives them all;
-- in an open thread the box is for your reply, to the agent you asked last in it; the arrows scroll;
-- in an open thread, drag the mouse to select text and `ctrl+c` to copy it: a long command comes out in one piece, even when the screen folded it. Elsewhere on the screen, `shift` + drag is the selection of your terminal itself, in the terminals that have it (Windows Terminal, most Linux ones);
-- the left column picks an agent (its threads, and who the box writes to), what is running, or what is to check (failed or uncertain in the last 7 days). to write to another agent without leaving your place, start with `@`: the list of your agents opens, letters narrow it, the arrows choose, `enter` writes the name;
-- a green `●` in front of a thread: an agent wrote there since you last looked. Next to an agent: green when it can be reached, red when not, `○` before the first check. That check runs in the background once a minute and only looks for the program, locally or over SSH; the agent is never sent a message (`hail doctor` also tells whether it answered last time);
-- `/` searches every thread in the journal (ids and message text, ASCII case ignored; the 900 most recent matches), `s` stops or resumes a thread, `a` shows the agents in detail: read-only mode, today's calls against `max_calls_per_day`;
-- the colours are the sixteen of your terminal, on its own background: change its theme and the screen follows;
-- what an agent wrote is shown as plain text, never as markup, and indented under its name, so it cannot pass for one of your messages. It stays untrusted data.
-
-The demo above runs on a made-up journal: `vhs docs/demo/tui.tape` records it again.
-
-It reads the journal and the agents file (once, at start: restart it after `hail add`), and checks that each agent's program is there; no account, no server, works over SSH on the VPS. An agent cannot run it under `cli_access = read`.
+For those who would rather stay in the terminal: `uv tool install 'hail-agent[tui]'`, then `hail tui`. Same journal, same jobs, no browser. [How it works](https://github.com/kerneldottoday/hail/blob/main/docs/tui.md).
 
 ## Export a thread
 

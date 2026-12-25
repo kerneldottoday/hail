@@ -45,6 +45,8 @@ export function pile(width: number, count: number, step: number): { columns: num
 export function verdict(job: Opened, agent: Agent | undefined): string {
   const asked = job.lines.filter((l) => l.kind === "ask").at(-1);
   const who = job.target || "the agent";
+  const last = job.lines.at(-1);
+  const told = Boolean(job.note && last?.text.includes(job.note)); // the reason is the line just above: not twice
   const answered = job.lines.some((l) => l.kind === "reply" && l.id > (asked?.id ?? 0));
   switch (job.state) {
     case "running":
@@ -54,9 +56,9 @@ export function verdict(job: Opened, agent: Agent | undefined): string {
       if (asked?.mode === "advice") return "Answered. It was asked for advice, not to change anything.";
       return agent?.always_checked ? "Answered." : "Answered. This is the agent’s word: you gave hail no file to look for.";
     case "failed":
-      return `${job.note || "It did not work."}${answered ? "\nIts answer is kept above." : ""}`;
+      return `${told || !job.note ? "It did not work." : job.note}${answered ? "\nIts answer is kept above." : ""}`;
     case "uncertain":
-      return `${job.note || "No answer came back."}\nPart of the work may be done. Look at it before you send this again.`;
+      return `${told || !job.note ? "No answer came back." : job.note}\nPart of the work may be done. Look at it before you send this again.`;
     default:
       return "";
   }

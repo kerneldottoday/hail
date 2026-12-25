@@ -1,6 +1,31 @@
 # Changelog
 
-All notable changes to hail. Versions follow [semantic versioning](https://semver.org); before 1.0, a minor version may change commands or output.
+All notable changes to hail. Versions follow [semantic versioning](https://semver.org); since 1.0, the commands, `--json` fields, exit codes and settings documented in the README only change in a way that breaks yours with a new major version.
+
+## 1.0.0 - unreleased
+
+### Added
+
+- `hail` alone opens a page in your browser. Every job is a box, and its colour says how it ended: working, done, failed, uncertain. Write a job, follow it, answer, send it again, search all of them, keep one as Markdown
+- The page adds and removes agents without opening a file: those installed on this computer, those on a server you reach over SSH, or any command. It says which ones answer, and why another does not
+- The page shows the inbox: what your agents delivered on their own, and what they have planned
+- `hail open [--port N] [--no-browser]`: the same with options. On a server reached over SSH, it prints the line that brings the page to your own computer
+- `uvx hail-agent` runs hail without installing it
+
+### Changed
+
+- In a script, a pipe or an agent, `hail` alone still prints its help. Only a person in a terminal gets the page
+- `open` is now a command: an agent can no longer be called that
+
+### Fixed
+
+- `hail add` could break the agents file when the name was already the alias of another agent. The new file is now read back before it replaces the old one
+- `hail jobs` left out the jobs of a `feed_command` that does not say whether they are enabled
+
+### Security
+
+- The page listens on 127.0.0.1 only, while its terminal is open. It needs a key made at each start, which leaves the address bar at once, and it refuses requests sent by any other site
+- What an agent wrote is shown as plain text, never as HTML
 
 ## 0.12.0 - 2026-12-20
 

@@ -57,6 +57,8 @@ test("a failure gives its reason, and says whether the answer was kept", () => {
   const failed = { state: "failed" as const, note: "a.md is missing" };
   assert.match(verdict(opened({ ...failed, lines: [line({}), line({ id: 2, kind: "reply" })] }), undefined), /a\.md is missing[^]*kept/);
   assert.doesNotMatch(verdict(opened(failed), undefined), /kept/);
+  const said = [line({}), line({ id: 2, kind: "error", text: "a.md is missing" })];
+  assert.equal(verdict(opened({ ...failed, lines: said }), undefined), "It did not work."); // not the same words twice
   assert.match(verdict(opened({ state: "uncertain", note: "lost" }), undefined), /Look at it before/);
 });
 

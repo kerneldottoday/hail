@@ -130,6 +130,11 @@ def main() -> None:
     from hail.store import default_store
 
     agents.where = lambda: {"file": "~/.config/hail/agents.toml", "folder": "~/work"}
+    agents.nearby = lambda config: {
+        "here": [{"preset": "ollama", "label": agents.LABELS["ollama"], "name": "ollama", "bin": "", "host": ""}],
+        "hosts": ["garden", "my-vps"],
+        "presets": [{"preset": p, "label": agents.LABELS[p]} for p in agents.PRESETS],
+    }
     agents.ssh_hosts = lambda path=None: ["garden", "my-vps"]  # never the servers of whoever runs this
     if "--new" not in sys.argv:
         fill(folder)

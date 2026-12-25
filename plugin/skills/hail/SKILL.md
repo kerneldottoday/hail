@@ -16,6 +16,8 @@ description: Message the user's other AI agents (Hermes, OpenClaw, Claude Code o
 - Exit codes: 0 ok, 4 the agent answered with an error, 5 unknown agent, 6 agent unusable, 7 refused by a guard rail (do not retry), 75 try again later
 - Health check: `hail doctor` (free; `??` = the last ask failed, with the cause). `hail doctor --ask <agent>` sends a short test, one real call
 
+- To see every job on one page, the user types `hail` in their own terminal: it opens in their browser. You cannot open it for them
+
 If `hail` is not installed, follow https://github.com/kerneldottoday/hail/blob/main/INSTALL.md. Ask the user before installing.
 
 ## Rules
