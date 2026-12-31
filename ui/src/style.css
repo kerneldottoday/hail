@@ -52,6 +52,7 @@ button:disabled { cursor: default; opacity: .5; }
 .rail nav a { text-decoration: none; padding: .15rem 0; border-bottom: 2px solid transparent; }
 .rail nav a:hover, .rail nav [aria-current] { border-color: currentColor; }
 .rail nav b { margin-left: .5rem; background: #9cb39c; color: #11150a; padding: 0 .45rem; font-size: .84rem; }
+.rail nav .bad { background: #e58a67; }
 .rail .about { margin-top: auto; font-size: .84rem; line-height: 1.35; color: #b3ad96; display: grid; gap: .6rem; }
 .rail :focus-visible, .skip:focus { outline-color: #e9e0c8; }
 .skip { position: absolute; left: -999px; }
@@ -157,6 +158,7 @@ main { grid-column: 2; grid-row: 2; }
 .said time { margin-left: auto; color: var(--soft); font-weight: 400; font-size: .84rem; }
 .theirs { padding-left: 2.6rem; }
 .yours pre { font-family: var(--sans); font-size: 1rem; line-height: 1.45; }
+.said .paper { font-family: var(--mono); font-size: .86rem; line-height: 1.55; margin-bottom: .8rem; }
 .verdict { white-space: pre-line; font-weight: 500; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; align-items: center; }
 
@@ -200,6 +202,8 @@ details.panel { display: block; }
 .mail .unread b { font-weight: 500; }
 .mail .unread b::before { content: ""; display: inline-block; width: .6rem; height: .6rem; background: #8ba68d; border: 1px solid var(--line); margin-right: .5rem; }
 .mail .line { grid-column: 1 / 3; font-size: .9rem; color: var(--soft); }
+.mail .wrong, .mail pre { grid-column: 1 / 3; font-size: .9rem; }
+.mail pre { font-size: .8rem; max-height: 9.5rem; overflow: auto; border-left: var(--rule) solid var(--wrong); padding-left: .7rem; margin: .2rem 0 .3rem; }
 .mail [aria-pressed="true"], .mail button:hover { background: color-mix(in srgb, var(--ink) 10%, var(--sheet)); }
 .mail .off b { color: var(--soft); }
 .reading { min-height: 320px; }

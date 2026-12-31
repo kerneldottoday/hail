@@ -9,7 +9,7 @@ import pytest
 from page_helpers import Client, agent, serve
 
 from hail import agents_file as af
-from hail import board, cli, proof, tasks
+from hail import board, cli, copies, proof, tasks
 from hail.app import make_app
 from hail.config import load_config
 from hail.hub import Hub, Request
@@ -80,7 +80,7 @@ def test_a_waiting_ask_is_written_as_answered_only_once_checked(page, monkeypatc
         kinds.append([m.kind for m in default_store().thread("t-w")])
         if stopped:
             raise KeyboardInterrupt
-        return proof.Verdict("a.md is missing")
+        return proof.Verdict("a.md is missing"), copies.Copy()
 
     monkeypatch.setattr(Hub, "_verify", look)
     ask = Request("write it", "echo", thread="t-w")

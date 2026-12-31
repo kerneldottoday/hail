@@ -451,9 +451,14 @@ def test_send_registers_the_session_and_prune_forgets_it(journal, monkeypatch, c
     assert journal.unseen_ids() == ()
 
 
-def test_the_plugin_hooks_only_run_hail_and_outlast_the_longest_task():
+def test_the_plugin_hooks_only_run_hail_and_outlast_what_they_wait_for():
     hooks = json.loads((Path(__file__).parent.parent / "plugin/hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
     handlers = [h for groups in hooks.values() for g in groups for h in g["hooks"]]
-    assert {(h["command"], *h["args"]) for h in handlers} == {("hail", "_hook")}
-    assert all(h["asyncRewake"] and h["timeout"] > notice.GIVE_UP for h in handlers)
+    assert {(h["command"], *h["args"]) for h in handlers} == {("hail", "_hook"), ("hail", "_watch")}
+    assert all(h["asyncRewake"] for h in handlers)
+    assert all(h["timeout"] > notice.GIVE_UP for h in handlers if h["args"] == ["_hook"])
+    watchers = [
+        (event, h) for event, groups in hooks.items() for g in groups for h in g["hooks"] if h["args"] == ["_watch"]
+    ]
+    assert [event for event, _ in watchers] == ["SessionStart"] and watchers[0][1]["timeout"] >= 1800
     assert all("hail *" in h["if"] for g in hooks["PostToolUse"] for h in g["hooks"])

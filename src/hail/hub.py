@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 
-from . import checks, envelope, proof
+from . import checks, copies, envelope, proof
 from .config import COSTS, Agent, Config
 from .envelope import USER, Context, Event
 from .errors import HailError, NotFound, Refused, Throttled, Uncertain, UsageError
@@ -62,6 +62,8 @@ class Outcome:
     problem: str = ""  # the agent answered, but the file it had to write is not there, or a check failed
     unsure: bool = False  # ... or hail could not look
     check_output: str = ""  # the end of what the failed checks printed (untrusted)
+    file: str = ""  # the copy of the promised file on this computer
+    file_problem: str = ""  # why there is none: the file is there, only the copy did not work
 
     @property
     def printed(self) -> str:
@@ -80,6 +82,15 @@ class CouncilResult:
     synthesis: Outcome | None
 
 
+NOT_CHECKED = (proof.Verdict(), copies.Copy())
+
+
+def secret_env(config: Config) -> tuple[str, ...]:
+    """The variables that hold hail's own secrets: nothing hail starts inherits them."""
+    token_env = str((config.telegram or {}).get("token_env", SECRET_ENV[0]))
+    return tuple(dict.fromkeys((*SECRET_ENV, token_env)))
+
+
 class Hub:
     def __init__(
         self,
@@ -95,8 +106,7 @@ class Hub:
         self.caller = envelope.from_env(environ)
         self.notify = notify
         self.trust_user = trust_user
-        token_env = str((config.telegram or {}).get("token_env", SECRET_ENV[0]))
-        self.secret_env = tuple(dict.fromkeys((*SECRET_ENV, token_env)))
+        self.secret_env = secret_env(config)
 
     # public -------------------------------------------------------------------
 
@@ -130,6 +140,8 @@ class Hub:
         mode = req.mode or ("action" if sender == USER else "advice")
         agent = self._target(req, sender, mode)
         message = req.message.strip()
+        if proof.split(message)[1]:  # nothing would have checked that path, and the page would offer to open it
+            raise UsageError("this message ends with the words hail adds for --expect: name the file with --expect")
         if req.expect:
             proof.validate(agent, req.expect, mode)
             message += proof.instruction(req.expect)
@@ -155,7 +167,7 @@ class Hub:
             self._log(ctx, "reply" if reply.ok else "error", reply.text, reverse=True)
         footer = reply.footer if sender == USER else ""  # an agent's costs and balance stay with you
         try:
-            verdict = self._verify(agent, req.expect, mode, started) if reply.ok else proof.Verdict()
+            verdict, copy = self._verify(agent, req.expect, mode, started, thread) if reply.ok else NOT_CHECKED
         except BaseException:  # Ctrl+C while the work was being checked
             if later:
                 self._log(ctx, "reply", reply.text, reverse=True)
@@ -173,17 +185,25 @@ class Hub:
             problem=verdict.problem,
             unsure=verdict.unsure,
             check_output=verdict.output,
+            file=str(copy.path or ""),
+            file_problem=copy.problem,
         )
         if verdict.problem:
             self._log(ctx, "uncertain" if verdict.unsure else "error", outcome.report, reverse=True)
         return outcome
 
-    def _verify(self, agent: Agent, expect: str | None, mode: str, started: float) -> proof.Verdict:
-        """The promised file first (without it there is nothing to check), then the user's checks."""
+    def _verify(
+        self, agent: Agent, expect: str | None, mode: str, started: float, thread: str
+    ) -> tuple[proof.Verdict, copies.Copy]:
+        """The promised file first (without it there is nothing to check), then the user's checks.
+
+        The file comes back even when a check refuses it: that is when you want to read it.
+        """
         verdict = proof.check(agent, expect, started) if expect else proof.Verdict()
         if verdict.problem or mode != "action":  # advice changes nothing: there is no work to check
-            return verdict
-        return checks.run(agent, expect, self.secret_env)
+            return verdict, copies.Copy()
+        copy = copies.bring(agent, expect, thread) if expect else copies.Copy()
+        return checks.run(agent, expect, self.secret_env), copy
 
     def council(
         self,
@@ -232,13 +252,16 @@ class Hub:
 
     # internals ----------------------------------------------------------------
 
+    def named(self, name: str) -> Agent:
+        agents = self.config.agents
+        found = agents.get(self.config.resolve(name))
+        if found is None:
+            raise NotFound(f"unknown agent '{name}' (configured: {', '.join(agents) or 'none'})")
+        return found
+
     def _target(self, req: Request, sender: str, mode: str) -> Agent:
         if req.agent:
-            agents = self.config.agents
-            name = self.config.resolve(req.agent)
-            if name not in agents:
-                raise NotFound(f"unknown agent '{req.agent}' (configured: {', '.join(agents) or 'none'})")
-            return agents[name]
+            return self.named(req.agent)
         if req.skill:
             return self.route(req.skill, sender, mode)
         raise UsageError("name an agent or a skill")

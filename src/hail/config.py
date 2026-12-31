@@ -73,6 +73,7 @@ KNOWN_KEYS = frozenset(
         "aliases",
         "checks",
         "check_timeout",
+        "watch",
     }
 )
 MAX_FOOTER_PATTERN = 300
@@ -110,6 +111,7 @@ class Agent:
     aliases: tuple[str, ...] = ()  # other names you call it by ("piclaw"); hail always records the real name
     checks: tuple[Check, ...] = ()  # commands hail runs after the agent's work (see rules.py)
     check_timeout: int = DEFAULT_CHECK_TIMEOUT  # for all the checks of one request together
+    watch: bool = True  # tell Claude Code when a job this agent runs on its own goes wrong (see watch.py)
 
     @property
     def is_remote(self) -> bool:
@@ -275,6 +277,7 @@ def parse_agent(name: str, raw: Any) -> Agent:
         aliases=_aliases(name, raw.get("aliases", [])),
         checks=_checks(name, raw),
         check_timeout=_check_timeout(name, raw),
+        watch=_flag(name, raw, "watch", True),
     )
 
 
@@ -359,11 +362,16 @@ def _skills(name: str, value: Any) -> tuple[str, ...]:
 
 
 def _forced(name: str, raw: dict[str, Any], host: str | None) -> bool:
-    value = raw.get("forced_command", False)
-    if not isinstance(value, bool):
-        raise ConfigError(f"agent '{name}': 'forced_command' must be true or false")
+    value = _flag(name, raw, "forced_command", False)
     if value and host is None:
         raise ConfigError(f"agent '{name}': 'forced_command' needs a 'host' (it describes the SSH server)")
+    return value
+
+
+def _flag(name: str, raw: dict[str, Any], key: str, default: bool) -> bool:
+    value = raw.get(key, default)
+    if not isinstance(value, bool):
+        raise ConfigError(f"agent '{name}': '{key}' must be true or false")
     return value
 
 

@@ -32,7 +32,10 @@ export type Opened = {
   target: string;
   task: { id: string; status: string; error: string } | null;
   can_repeat: boolean;
+  file: string; // the name of the file it wrote, when there is one to show
 };
+
+export type Written = { name: string; path: string; text: string | null; cut: boolean };
 
 export type Agent = {
   name: string;
@@ -71,6 +74,7 @@ export type Health = { state: "ok" | "new" | "doubt" | "fail"; detail: string; l
 export type Found = { preset: string; label: string; name: string; bin: string; host: string };
 export type Nearby = { here: Found[]; hosts: string[]; presets: { preset: string; label: string }[] };
 export type Report = { agent: string; id: string; from: string; ts: number; preview: string; seen: boolean };
-export type Plan = { agent: string; id: string; name: string; schedule: string; next: number; last: number; last_status: string; active: boolean };
+export type Plan = { agent: string; id: string; name: string; schedule: string; next: number; last: number; last_status: string; active: boolean; state: string; problem: string };
 export type Listed<T> = { items: T[]; errors: string[] };
+export type Asked<T> = { data?: Listed<T>; wrong?: string };
 export type Draft = { agent: string; message: string; expect: string; advice: boolean };

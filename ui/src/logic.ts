@@ -1,5 +1,5 @@
 // Small decisions of the page, without the page: tested on their own.
-import type { Agent, Draft, Job, Opened, State } from "./types.ts";
+import type { Agent, Draft, Job, Opened, Plan, State } from "./types.ts";
 
 export const WORDS: Record<State, string> = { running: "Working", done: "Done", failed: "Failed", uncertain: "Uncertain", idle: "Quiet" };
 export type View = "all" | "running" | "check" | "unread";
@@ -67,6 +67,15 @@ export function verdict(job: Opened, agent: Agent | undefined): string {
 export function ended(before: Job[], after: Job[]): string {
   const were = new Set(before.filter((j) => j.state === "running").map((j) => j.thread));
   return after.filter((j) => were.has(j.thread) && j.state !== "running").map((j) => `${WORDS[j.state]}: ${j.title}`).join(". ");
+}
+
+// What went wrong comes first: a long list must not hide it.
+export const wrongFirst = (plans: Plan[]): Plan[] => [...plans.filter((p) => p.problem), ...plans.filter((p) => !p.problem)];
+
+// hail's own words on the first line, then what a check printed: that part comes from the agent's work.
+export function problem(plan: Plan): { what: string; printed: string } {
+  const [first = "", ...rest] = plan.problem.split("\n");
+  return { what: first && first[0]!.toUpperCase() + first.slice(1) + ".", printed: rest.join("\n") };
 }
 
 export function news(jobs: Job[]): string {

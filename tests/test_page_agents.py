@@ -145,6 +145,7 @@ def test_reports_and_plans_of_an_agent(agents_file, tmp_path):
         assert page.get("state")[1]["feeds"] is True
         planned = page.get("planned")[1]["items"][0]
         assert planned["name"] == "nightly" and planned["active"] and planned["next"] > planned["last"] == 0
+        assert planned["problem"] == ""
         assert not page.get("inbox")[1]["items"][0]["seen"]
         assert page.post("read", agent="cron", id="j/1.md")[1]["text"] == "all good"
         assert page.get("inbox")[1]["items"][0]["seen"]

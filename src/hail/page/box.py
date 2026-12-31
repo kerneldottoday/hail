@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import feeds, jobs_inbox
+from .. import feeds, jobs_inbox, watch
 from ..board import one_line, plain
 from ..config import Config
 from ..jobs_inbox import feed_agents
@@ -27,8 +27,8 @@ def delivered(store: Store) -> dict[str, Any]:
     return {"items": items, "errors": [one_line(e) for e in errors]}
 
 
-def planned() -> dict[str, Any]:
-    rows, errors = jobs_inbox.collect_jobs(feed_agents(), show_all=True)
+def planned(store: Store) -> dict[str, Any]:
+    rows, errors = watch.look(feed_agents(), store, show_all=True)
     items = [
         {
             "agent": r["agent"],
@@ -39,6 +39,8 @@ def planned() -> dict[str, Any]:
             "last": _epoch(r.get("last_run")),
             "last_status": one_line(str(r.get("last_status") or "")),
             "active": jobs_inbox.active(r),
+            "state": one_line(str(r.get("state") or "")),
+            "problem": plain(str(r.get("problem") or "")),
         }
         for r in rows
     ]

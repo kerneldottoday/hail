@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from hail import checks, cli, mcp, proof, tasks
+from hail import checks, cli, copies, mcp, proof, tasks
 from hail.app import make_app
 from hail.config import ConfigError, parse_agent
 from hail.hub import Request
@@ -312,6 +312,7 @@ def _answers(monkeypatch, verdict, there=PASS):
 
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(proof, "check", lambda *_a: there)
+    monkeypatch.setattr(copies, "bring", lambda *_a: copies.Copy())
     monkeypatch.setattr(checks, "run", run_checks)
     return sent, ran
 

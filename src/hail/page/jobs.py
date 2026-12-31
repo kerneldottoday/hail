@@ -18,14 +18,12 @@ from ..errors import HailError, NotFound, UsageError
 from ..export import markdown
 from ..hub import Request
 from ..store import Store, Task
+from . import files
 
 LISTED, SCANNED = 120, 600  # jobs sent to the page, and looked at for those to check; a search covers them all
 WAITS = 7 * 3600  # seconds: longer than any answer is waited for
 MASKED = "[redacted]"  # see redact.py
 SEEN_KEY, SEEN_KEPT = "page_seen", 300
-PROMISE = re.compile(
-    re.escape(proof.instruction("\0")).replace(re.escape("\0"), r"(?P<path>[^\n]*)") + r"\s*\Z"
-)  # what --expect adds under a message: shown as a file, not as something you wrote
 PROMISE_IN_TITLE = re.compile(r"\s*\[hail\] Write the result to this file:.*\Z")
 ENDS = ("error", "uncertain", "refused")
 
@@ -105,16 +103,15 @@ def opened(store: Store, config: Config, thread: str) -> dict[str, Any]:
         "target": board.reply_target(messages) or (str(task.request.get("agent") or "") if task else ""),
         "task": {"id": task.id, "status": task.status, "error": board.plain(task.error)} if task else None,
         "can_repeat": _last_request(store, thread) is not None,
+        "file": files.offered(store, config, thread, rows[0].state) if rows else "",
     }
 
 
 def _told(line: dict[str, Any]) -> dict[str, Any]:
     if line["kind"] != "ask":
         return {**line, "expect": ""}
-    promise = PROMISE.search(line["text"])
-    if not promise:
-        return {**line, "expect": ""}
-    return {**line, "text": line["text"][: promise.start()], "expect": promise["path"]}
+    text, path = proof.split(line["text"])
+    return {**line, "text": text, "expect": path}
 
 
 def _unwritten(task: Task) -> dict[str, Any]:

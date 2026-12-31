@@ -93,7 +93,8 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hail_jobs",
-        "description": "Scheduled jobs of the agents (cron): next run in UTC and local time, last status. Read-only.",
+        "description": "Scheduled jobs of the agents (cron): next run in UTC and local time, last status, and what "
+        "went wrong (late, failed, no report). Read-only.",
         "inputSchema": _schema(
             {"agent": {"type": "string"}, "all": {"type": "boolean", "description": "Include paused jobs"}}, []
         ),

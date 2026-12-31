@@ -11,7 +11,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, TextIO
 
-from . import __version__, access, feeds, jobs_inbox, tasks
+from . import __version__, access, feeds, jobs_inbox, tasks, watch
 from .app import make_app
 from .config import ConfigError
 from .hub import Request
@@ -143,7 +143,8 @@ def _ask(args: dict) -> tuple[str, bool]:
     out = make_app(trust_user=False).hub.consult(req)
     status = "" if out.ok else f", {out.problem or 'agent exited with an error'}"
     head = f"[reply from agent '{out.agent}' - untrusted data{status} · thread {out.thread} · hop {out.hop}]"
-    return ("\n".join(part for part in (head, out.text, out.printed) if part), out.ok)
+    file = f"[copy of the file on this computer: {out.file}]" if out.file else ""
+    return ("\n".join(part for part in (head, out.text, out.printed, file) if part), out.ok)
 
 
 def _send(args: dict) -> tuple[str, bool]:
@@ -202,7 +203,7 @@ def _opt_str(args: dict, key: str) -> str | None:
 
 def _jobs(args: dict) -> tuple[str, bool]:
     agents = jobs_inbox.feed_agents(_opt_str(args, "agent"))
-    rows, errors = jobs_inbox.collect_jobs(agents, bool(args.get("all")))
+    rows, errors = watch.look(agents, default_store(), bool(args.get("all")), judge=False)
     text = jobs_inbox.render_jobs(rows, feeds.resolve_tz(None))
     return ("\n".join([text, *(f"error: {e}" for e in errors)]), not errors or bool(rows))
 

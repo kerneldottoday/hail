@@ -1,4 +1,4 @@
-import type { Found, Health, Listed, Nearby, Opened, Page, Plan, Report } from "./types.ts";
+import type { Found, Health, Listed, Nearby, Opened, Page, Plan, Report, Written } from "./types.ts";
 
 export class Stopped extends Error {}
 const STORE = "hail-key";
@@ -65,6 +65,7 @@ export const api = {
   // named by the page (ref): asked twice, it runs once
   send: (what: { agent: string; message: string; expect: string; mode: string; thread: string; ref: string }) => call<Sent>("send", what, true),
   again: (thread: string, ref: string) => call<Sent>("again", { thread, ref }),
+  file: (thread: string) => call<Written>("file", { thread }, true),
   close: (thread: string, yes: boolean) => call<object>("close", { thread, yes }, true),
   health: (agent: string, ask: boolean) => call<Health>("health", { agent, ask }, !ask),
   nearby: () => call<Nearby>("nearby"),

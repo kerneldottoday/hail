@@ -38,6 +38,18 @@ JOBS = (  # how long ago, thread, who, kind, text, file to write
 )  # fmt: skip
 
 
+FILES = {  # what came back with a job
+    "t-links": (
+        "~/reports/links.md",
+        "# Dead links\n\n214 links read, 3 dead.\n\n- install.md: https://example.org/old-installer (404)\n- api.md: https://example.org/v1/reference (410)\n- faq.md: https://example.org/forum (no such server)\n",
+    ),
+    "t-mayors": (
+        "~/reports/officials.md",
+        "# Elected officials\n\n1. John Smith, mayor (2026-2032)\n2. Ann Lee, deputy mayor (2026-2032)\n3. Paul Martin, councillor (2026-2032)\n4. Jane Doe, president (2020-2026)\n",
+    ),
+}
+
+
 def agents_file(folder: Path) -> str:
     me = f"'{Path(sys.executable).as_posix()}' -I '{Path(__file__).as_posix()}' --agent".replace("'", '"')
     feed = json.dumps(f'"{Path(sys.executable).as_posix()}" -I "{Path(__file__).as_posix()}" --feed')
@@ -87,6 +99,8 @@ def feed() -> None:
     jobs = [
         {"id": "a1", "name": "morning-watch", "schedule": "0 7 * * *", "next_run": at(5 * HOUR), "last_run": at(-19 * HOUR), "last_status": "ok", "enabled": True},
         {"id": "b2", "name": "price-check", "schedule": "every 6 h", "next_run": at(2 * HOUR), "last_run": at(-4 * HOUR), "last_status": "ok", "enabled": True},
+        {"id": "d4", "name": "weekly-scan", "schedule": "every 7 days", "next_run": at(-3 * DAY), "last_run": at(-10 * DAY), "last_status": "ok", "enabled": True},
+        {"id": "e5", "name": "link-report", "schedule": "0 6 * * *", "next_run": at(6 * HOUR), "last_run": at(-18 * HOUR), "last_status": "ok", "enabled": True, "report": None},
         {"id": "c3", "name": "old-crawler", "schedule": "0 2 * * 1", "state": "paused", "enabled": False},
     ]  # fmt: skip
     box = [
@@ -99,13 +113,17 @@ def feed() -> None:
 
 
 def fill(folder: Path) -> None:
-    from hail import proof
+    from hail import copies, proof
     from hail.store import default_store
 
     Path(os.environ["HAIL_CONFIG"]).write_text(agents_file(folder), encoding="utf-8")
     store, now = default_store(), time.time()
     if store.threads(1):
         return
+    for thread, (path, text) in FILES.items():
+        copy = copies.place(thread, path)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(text, encoding="utf-8")
     for ago, thread, who, asked, file, answers in JOBS:
         with mock.patch("time.time", return_value=now - ago):
             store.add(thread, 1, "user", who, "ask", "action", asked + (proof.instruction(file) if file else ""))

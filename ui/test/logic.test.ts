@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, chosen, CRATE, EMPTY, ended, naming, news, pile, route, verdict, visible } from "../src/logic.ts";
-import type { Agent, Job, Line, Opened } from "../src/types.ts";
+import { ago, chosen, CRATE, EMPTY, ended, naming, news, pile, problem, route, verdict, visible, wrongFirst } from "../src/logic.ts";
+import type { Agent, Job, Line, Opened, Plan } from "../src/types.ts";
 
 const job = (part: Partial<Job>): Job => ({ thread: "t-1", title: "x", agents: ["hermes"], state: "done", last_ts: 0, stopped: false, note: "", unread: false, to_check: false, ...part });
 const line = (part: Partial<Line>): Line => ({ id: 1, ts: 0, kind: "ask", who: "you", mode: "action", text: "do it", untrusted: false, expect: "", ...part });
-const opened = (part: Partial<Opened>): Opened => ({ thread: "t-1", state: "done", note: "", stopped: false, lines: [line({})], target: "hermes", task: null, can_repeat: true, ...part });
+const opened = (part: Partial<Opened>): Opened => ({ thread: "t-1", state: "done", note: "", stopped: false, lines: [line({})], target: "hermes", task: null, can_repeat: true, file: "", ...part });
 const agent = (name: string, part: Partial<Agent> = {}) => ({ name, always_checked: false, ...part }) as Agent;
 
 test("a time is said the way people say it", () => {
@@ -101,4 +101,13 @@ test("a job goes to the agent chosen, else the last one used, else the first", (
   assert.equal(chosen({ ...EMPTY, agent: "gone" }, all, "b")?.name, "b");
   assert.equal(chosen(EMPTY, all, "")?.name, "a");
   assert.equal(chosen(EMPTY, [], ""), undefined);
+});
+
+test("a job that went wrong is seen first, with what hail says apart from what was printed", () => {
+  const plan = (id: string, trouble = "") => ({ id, problem: trouble }) as Plan;
+  const all = [plan("a"), plan("b", "its last run failed"), plan("c"), plan("d", "the check 'terms' failed (exit 1)\n4: Jane\n9: Joe")];
+  assert.equal(wrongFirst(all).map((p) => p.id).join(""), "bdac");
+  assert.deepEqual(problem(all[1]!), { what: "Its last run failed.", printed: "" });
+  assert.deepEqual(problem(all[3]!), { what: "The check 'terms' failed (exit 1).", printed: "4: Jane\n9: Joe" });
+  assert.deepEqual(problem(all[0]!), { what: "", printed: "" });
 });

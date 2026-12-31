@@ -31,6 +31,7 @@ import json, os, sys
 from datetime import datetime, timezone
 
 MAX_ITEMS, PREVIEW, MAX_READ = 50, 240, 200000
+CLAIM = 600  # seconds: a job at work renews its claim every minute
 
 
 def out(value, code=0):
@@ -89,14 +90,51 @@ def stamp(found, rel):
     found.append((max(st.st_mtime, st.st_ctime), rel, path))
 
 
-def cron_outputs():
+def every_output():
     found = []
     for root, _dirs, files in os.walk(outputs):
         for name in files:
             rel = os.path.relpath(os.path.join(root, name), outputs).replace(os.sep, "/")
             if rel.count("/") <= 1:
                 stamp(found, rel)
-    return sorted(found, reverse=True)[:MAX_ITEMS]
+    return found
+
+
+def cron_outputs():
+    return sorted(every_output(), reverse=True)[:MAX_ITEMS]
+
+
+def last_reports():  # the newest of each job, by the time it was written: a backup or a copy makes any ctime new
+    last = {}
+    for _arrived, rel, path in every_output():
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        last[item_job(rel)] = max(last.get(item_job(rel), (0, "", "", 0)), (st.st_mtime, rel, path, st.st_size))
+    return {job: {"id": rel, "path": path, "at": iso_time(at), "size": size, "silent": said_nothing(path)}
+            for job, (at, rel, path, size) in last.items()}
+
+
+def said_nothing(path):  # the scheduler says so above the first line or title: below, the words are the agent's
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            head = fh.read(1000)
+    except OSError:
+        return False
+    return "\n**Status:** silent" in head.split("\n---", 1)[0].split("\n## ", 1)[0]
+
+
+def at_work(job, now):
+    for key in ("run_claim", "fire_claim"):
+        claim = job.get(key)
+        try:
+            at = datetime.fromisoformat(claim["at"])
+            if abs((now - at).total_seconds()) < CLAIM:
+                return True
+        except (KeyError, TypeError, ValueError):
+            continue
+    return False
 
 
 def mailbox_notes():
@@ -143,9 +181,11 @@ def read_item(rel):
 
 command = args[0] if args else ""
 if command == "jobs":
+    clock, reports = datetime.now(timezone.utc), last_reports()
     out([{"id": str(j.get("id", "")), "name": str(j.get("name", "")), "state": str(j.get("state", "")),
           "enabled": bool(j.get("enabled", True)), "schedule": schedule_text(j), "next_run": j.get("next_run_at"),
-          "last_run": j.get("last_run_at"), "last_status": j.get("last_status")} for j in load_jobs()])
+          "last_run": j.get("last_run_at"), "last_status": j.get("last_status"), "clock": clock.isoformat(),
+          "running": at_work(j, clock), "report": reports.get(str(j.get("id", "")))} for j in load_jobs()])
 elif command == "inbox":
     names = {str(j.get("id", "")): str(j.get("name", "")) for j in load_jobs()}
     out(list_items(names))
@@ -232,6 +272,8 @@ def parse_time(value: object) -> datetime | None:
     try:
         dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
+        return None
+    if not 1970 <= dt.year < 9000:  # some programs write "never" as year 1: no arithmetic holds there
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 

@@ -21,7 +21,7 @@ from .config import Agent
 from .jobs_inbox import clean
 from .proof import Verdict
 from .redact import redact
-from .rules import Check, matching
+from .rules import Check, for_job, matching
 from .runner import (
     KILL_GRACE,
     RETRY_PAUSE,
@@ -49,9 +49,18 @@ def run(agent: Agent, path: str | None, drop_env: Sequence[str] = ()) -> Verdict
     ``drop_env`` names variables (secrets) the commands must not inherit.
     """
     windows = sys.platform == "win32" and not agent.is_remote
+    return _all(agent, matching(agent.checks, path, windows), path, drop_env, "the agent answered, but ")
+
+
+def run_for_job(agent: Agent, job: str, path: str, drop_env: Sequence[str] = ()) -> Verdict:
+    """The checks for a job the agent runs on its own, on the report it wrote."""
+    return _all(agent, for_job(agent.checks, job), path, drop_env, "")
+
+
+def _all(agent: Agent, checks: Sequence[Check], path: str | None, drop_env: Sequence[str], intro: str) -> Verdict:
     deadline = time.monotonic() + agent.check_timeout
     found = []
-    for check in matching(agent.checks, path, windows):
+    for check in checks:
         verdict = _one(agent, check, path, deadline - time.monotonic(), drop_env)
         if verdict.problem:
             found.append((check.name, verdict))
@@ -59,7 +68,7 @@ def run(agent: Agent, path: str | None, drop_env: Sequence[str] = ()) -> Verdict
         return Verdict()
     share = OUTPUT_CHARS // len(found)
     return Verdict(
-        "the agent answered, but " + "; ".join(v.problem for _, v in found),
+        intro + "; ".join(v.problem for _, v in found),
         unsure=all(v.unsure for _, v in found),  # one real failure is enough to know
         output="\n".join(f"{name}: {v.output[-share:]}" for name, v in found if v.output),
     )

@@ -1,5 +1,5 @@
 {
-  "description": "Wakes Claude when a background task sent with hail has ended",
+  "description": "Wakes Claude when a background task sent with hail has ended, or when a job an agent runs on a schedule went wrong",
   "hooks": {
     "PostToolUse": [
       {
@@ -18,7 +18,10 @@
     "SessionStart": [
       {
         "matcher": "startup|resume|clear",
-        "hooks": [{ "type": "command", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 }]
+        "hooks": [
+          { "type": "command", "command": "hail", "args": ["_hook"], "asyncRewake": true, "timeout": 21600 },
+          { "type": "command", "command": "hail", "args": ["_watch"], "asyncRewake": true, "timeout": 3600 }
+        ]
       }
     ]
   }

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from hail import feeds, jobs_inbox
+from hail import feeds, jobs_inbox, watch
 from hail.config import parse_agent
 from hail.mcp import handle_line
 from hail.runner import HailError
@@ -265,7 +265,7 @@ def hermes_agents(agents_file, monkeypatch):
 
 
 def test_cmd_jobs_shows_active_jobs_with_both_times(hermes_agents, capsys):
-    assert jobs_inbox.cmd_jobs([]) == 0
+    assert watch.cmd_jobs([]) == 0
     out = capsys.readouterr().out
     assert "Passe 2" in out and "2026-10-27 12:00 UTC (13:00 CET)" in out
     assert "Paused one" not in out
@@ -273,7 +273,7 @@ def test_cmd_jobs_shows_active_jobs_with_both_times(hermes_agents, capsys):
 
 
 def test_cmd_jobs_all_and_json(hermes_agents, capsys):
-    assert jobs_inbox.cmd_jobs(["--all", "--json"]) == 0
+    assert watch.cmd_jobs(["--all", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert [j["id"] for j in data["jobs"]] == ["j1", "j2"] and data["jobs"][0]["agent"] == "hermes"
 
@@ -315,7 +315,7 @@ def test_one_failing_agent_does_not_hide_the_others(agents_file, monkeypatch, ca
 
     monkeypatch.setattr(feeds, "run", fake)
     monkeypatch.setattr(feeds, "resolve_tz", lambda name: CET)
-    assert jobs_inbox.cmd_jobs([]) == 1
+    assert watch.cmd_jobs([]) == 1
     captured = capsys.readouterr()
     assert "Passe 2" in captured.out and "timed out" in captured.err
 

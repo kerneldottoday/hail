@@ -8,7 +8,7 @@ import sys
 import time
 from dataclasses import dataclass
 
-from . import notice, render, tasks
+from . import notice, render, tasks, watch
 from .app import make_app
 from .config import ConfigError
 from .errors import EXIT, HailError, NotFound, UsageError
@@ -31,12 +31,17 @@ VALUE_FLAGS = (
     "--expect",
 )
 BOOL_FLAGS = ("--json",)
+HELP = ("-h", "--help")
 
 
 @dataclass(frozen=True)
 class Parsed:
     flags: dict[str, str]
     words: tuple[str, ...]
+
+
+class HelpAsked(Exception):
+    """``--help`` where a message was expected: nobody wants to send that to an agent."""
 
 
 def parse(argv: list[str]) -> Parsed:
@@ -52,6 +57,8 @@ def parse(argv: list[str]) -> Parsed:
             raise UsageError(f"{flag} needs a value")
         flags[flag] = rest.pop(0)
     words = [w for w in rest if w not in BOOL_FLAGS]
+    if len(words) == 1 and words[0] in HELP:
+        raise HelpAsked
     if len(words) != len(rest):
         flags["--json"] = "1"
     return Parsed(flags, tuple(words))
@@ -73,17 +80,25 @@ def _request(agent: str | None, parsed: Parsed) -> Request:
 
 def cmd_ask(agent: str | None, argv: list[str]) -> int:
     parsed = parse(argv)
-    out = make_app().hub.consult(_request(agent, parsed))
+    app = make_app()
+    out = app.hub.consult(_request(agent, parsed))
     footer = clean(out.footer)
     if "--json" in parsed.flags:
         row = {"agent": out.agent, "reply": out.text, "ok": out.ok, "thread": out.thread, "hop": out.hop}
-        row.update(problem=out.problem, check_output=out.check_output)
+        row.update(problem=out.problem, check_output=out.check_output, file=out.file, file_problem=out.file_problem)
         print(render.dumps(render.compact({**row, "footer": footer})))
     else:
         print(out.text, flush=True)  # before what hail says about it, also when both go to one pipe
         if footer:
             print(footer, file=sys.stderr)  # the agent's status line: for you, not part of the reply
         print(f"hail: thread {out.thread} · hop {out.hop}", file=sys.stderr)
+        if out.file:
+            print(f"hail: the file is here: {out.file}", file=sys.stderr)
+        elif out.file_problem:
+            where = app.config.agents[out.agent].host
+            print(
+                f"hail: the file is still on {where}, it could not be copied here: {out.file_problem}", file=sys.stderr
+            )
     if not out.ok:
         print(f"hail: {out.report or repr(out.agent) + ' exited with an error'}", file=sys.stderr)
     if out.unsure:
@@ -101,7 +116,11 @@ def cmd_ask_skill(argv: list[str]) -> int:
 def cmd_send(argv: list[str]) -> int:
     agent = argv[0] if argv and not argv[0].startswith("-") else None
     parsed = parse(argv[1:] if agent else argv)
+    if agent is None and "--skill" not in parsed.flags:  # said now, not by a task that fails a moment later
+        raise UsageError('name an agent (hail send <agent> "msg") or a --skill')
     app = make_app()
+    if agent is not None:
+        app.hub.named(agent)
     req = _request(agent, parsed)
     ref = parsed.flags.get("--ref")
     sub = tasks.submit(app.store, req, app.hub.thread_for(req.thread), app.hub.sender_for(req.sender), ref=ref)
@@ -129,7 +148,7 @@ def cmd_status(argv: list[str]) -> int:
         raise NotFound(f"unknown task '{argv[0]}'")
     notice.opened(store, task, os.environ)
     if "--json" in parsed.flags:
-        print(render.dumps(render.task_row(task)))
+        print(render.dumps(render.compact({**render.task_row(task), "file": tasks.copy_of(task)})))
     else:
         print(tasks.describe(task))
     return {"failed": EXIT["agent_error"], "uncertain": EXIT["temporary"]}.get(task.status, 0)
@@ -147,6 +166,15 @@ def cmd_hook(_argv: list[str]) -> int:
     """Run by the Claude Code plugin. Only a real notice may exit 2: any other trouble stays silent for Claude."""
     try:
         return notice.hook(default_store(), sys.stdin.read(), os.environ)
+    except Exception as exc:
+        print(f"hail: {exc}", file=sys.stderr)
+        return EXIT["error"]
+
+
+def cmd_watch(_argv: list[str]) -> int:
+    """Run by the Claude Code plugin when a session starts. As for ``_hook``, only a real notice may exit 2."""
+    try:
+        return watch.hook(default_store(), sys.stdin.read(), os.environ)
     except Exception as exc:
         print(f"hail: {exc}", file=sys.stderr)
         return EXIT["error"]

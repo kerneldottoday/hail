@@ -4,7 +4,7 @@ import { api, said, Stopped, takeKey } from "./api.ts";
 import { Crate } from "./crate.tsx";
 import { doctor, type Known } from "./health.ts";
 import { ended, news, route } from "./logic.ts";
-import type { Opened, Page } from "./types.ts";
+import type { Asked, Opened, Page, Plan } from "./types.ts";
 import { Agents } from "./views/agents.tsx";
 import { FindAgents } from "./views/found.tsx";
 import { Inbox } from "./views/inbox.tsx";
@@ -13,6 +13,7 @@ import { Wall } from "./views/wall.tsx";
 import { Write } from "./views/write.tsx";
 
 const BEAT = 1500, SLOW = 5000; // ms between two looks at the journal: page in front, page behind
+const ROUND = 3_600_000; // ms between two looks at what agents do on their own
 const SOURCE = "https://github.com/kerneldottoday/hail";
 
 function App() {
@@ -26,6 +27,7 @@ function App() {
   const [known, setKnown] = useState<Known>({});
   const [aloud, setAloud] = useState("");
   const [now, setNow] = useState(() => Date.now() / 1000);
+  const [plans, setPlans] = useState<Asked<Plan>>({});
   const health = useMemo(() => doctor(setKnown), []);
   const want = useRef({ job: at.job, find, turn: 0 });
   want.current.job = at.job;
@@ -81,6 +83,15 @@ function App() {
     document.addEventListener("visibilitychange", shown);
     return () => { over = true; clearTimeout(timer); document.removeEventListener("visibilitychange", shown); };
   }, [stamp, page, refresh]);
+  // Looked at when the page opens, not only when the inbox does: nobody goes and checks on a job that stopped.
+  const feeds = page?.feeds ?? false, inInbox = at.page === "inbox";
+  useEffect(() => {
+    if (!feeds) return;
+    const look = () => { api.planned().then((data) => setPlans({ data }), (e) => setPlans({ wrong: said(e) })); };
+    look();
+    const timer = setInterval(look, ROUND);
+    return () => clearInterval(timer);
+  }, [feeds, inInbox]);
   const marks = page?.agents.map((a) => {
     const last = page.jobs.find((j) => j.agents.includes(a.name));
     return { name: a.name, mark: `${a.calls_today} ${last?.thread} ${last?.state}` };
@@ -104,13 +115,13 @@ function App() {
   const goWrite = (agent: string) => { setPrefer(agent); location.hash = "#jobs"; };
   return (
     <>
-      <Rail page={page} at={at.page} />
+      <Rail page={page} at={at.page} wrong={plans.data?.items.filter((p) => p.problem).length ?? 0} />
       {(down || page.wrong) && (
         <p class="banner" role="alert">{down ? `${down} Jobs already sent go on. To come back, type hail again.` : `Your agents file cannot be read: ${page.wrong}`}</p>
       )}
       <p class="unseen" role="status">{aloud}</p>
       {at.page === "agents" && <Agents page={page} known={known} doctor={health} now={now} changed={setPage} write={goWrite} />}
-      {at.page === "inbox" && <Inbox page={page} now={now} />}
+      {at.page === "inbox" && <Inbox page={page} plans={plans} now={now} />}
       {at.page === "jobs" && (
         <main class="jobs" id="main">
           <div class="left">
@@ -145,16 +156,16 @@ function NewJob({ page, known, prefer, preferred, added }: New) {
   );
 }
 
-function Rail({ page, at }: { page: Page; at: string }) {
+function Rail({ page, at, wrong }: { page: Page; at: string; wrong: number }) {
   const fresh = page.jobs.filter((j) => j.unread && j.state !== "running").length;
-  const links: [string, string, number][] = [["jobs", "Jobs", fresh], ["agents", "Agents", 0], ["inbox", "Inbox", 0]];
+  const links: [string, string, number, string][] = [["jobs", "Jobs", fresh, "new"], ["agents", "Agents", 0, ""], ["inbox", "Inbox", wrong, "went wrong"]];
   return (
     <header class="rail">
       <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>("#main a, #main button, #main textarea")?.focus(); }}>Skip to the page</a>
       <a class="name" href="#jobs">hail</a>
       <nav aria-label="Pages">
-        {links.map(([key, word, n]) => (
-          <a key={key} href={`#${key}`} aria-current={at === key ? "page" : undefined}>{word}{n > 0 && <b>{n}<span class="unseen"> new</span></b>}</a>
+        {links.map(([key, word, n, what]) => (
+          <a key={key} href={`#${key}`} aria-current={at === key ? "page" : undefined}>{word}{n > 0 && <b class={key === "inbox" ? "bad" : ""}>{n}<span class="unseen"> {what}</span></b>}</a>
         ))}
       </nav>
       <div class="about">

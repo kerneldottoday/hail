@@ -47,12 +47,27 @@ def instruction(path: str) -> str:
     return f"\n\n[hail] Write the result to this file: {path}\nhail checks that it exists once you have answered."
 
 
-def check(agent: Agent, path: str, started: float) -> Verdict:
-    """``started``: time.time() just before the agent was called."""
+PROMISE = re.compile(
+    re.escape(instruction("\0")).replace(re.escape("\0"), r"(?P<path>[^\n]*)") + r"\s*\Z"
+)  # what --expect adds under a message
+
+
+def split(text: str) -> tuple[str, str]:
+    """A request as it was written, and the file it asked for ('' when there is none)."""
+    promise = PROMISE.search(text)
+    return (text[: promise.start()], promise["path"]) if promise else (text, "")
+
+
+def check(agent: Agent, path: str, started: float, ended: float | None = None) -> Verdict:
+    """``started``: time.time() just before the agent was called; ``ended``: when that job was over, if it was."""
     state = _remote(agent, path) if agent.is_remote else _local(path)
     if state.startswith("age "):
-        fresh = int(state[4:]) <= time.time() - started + SLACK
-        return Verdict() if fresh else Verdict(f"the agent answered, but {path} was not touched: it is an older file")
+        written = time.time() - int(state[4:])
+        if written < started - SLACK:
+            return Verdict(f"the agent answered, but {path} was not touched: it is an older file")
+        if ended is not None and written > ended + SLACK:
+            return Verdict(f"the agent answered, but {path} has changed since: it is not what this job wrote any more")
+        return Verdict()
     if state in ("missing", "empty", "not a file"):
         return Verdict(f"the agent answered, but {path} is {state}")
     return Verdict(f"the agent answered, but hail could not check {path}: {state}", unsure=True)

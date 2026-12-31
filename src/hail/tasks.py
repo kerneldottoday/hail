@@ -16,7 +16,7 @@ import time
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Protocol
 
-from . import liveness
+from . import copies, liveness
 from .errors import AgentUnusable, NotFound, Temporary, Uncertain, UsageError
 from .hub import Outcome, Request
 from .store import Store, Task
@@ -154,6 +154,14 @@ def _work(hub: Consults, store: Store, task: Task) -> None:
         store.update_task(task_id, ending, result=outcome.text, error=outcome.report or "agent exited with an error")
 
 
+def copy_of(task: Task) -> str:
+    """Where the file this task had to write is on this computer, or ''."""
+    req = task.request
+    if not req.get("expect") or task.status not in ("completed", "failed", "uncertain"):
+        return ""
+    return str(copies.found(str(req.get("thread")), str(req["expect"]), task.created, task.updated) or "")
+
+
 def describe(task: Task) -> str:
     req = task.request
     age = int(time.time() - task.created)
@@ -165,4 +173,6 @@ def describe(task: Task) -> str:
         lines.append(task.result)
     if task.error:
         lines.append(f"error: {task.error}")
+    if file := copy_of(task):
+        lines.append(f"file: {file}")
     return "\n".join(lines)

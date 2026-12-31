@@ -2,6 +2,25 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); since 1.0, the commands, `--json` fields, exit codes and settings documented in the README only change in a way that breaks yours with a new major version.
 
+## 1.1.0 - unreleased
+
+### Added
+
+- hail watches the work agents do on their own schedule. `hail jobs`, the page and the `hail_jobs` tool say when a job did not start, failed, or says "ok" without having written its report. A scheduler that has stopped still shows the "ok" of its last run
+- With the Claude Code plugin, a session that starts is told about it: at most one look an hour, each new trouble once (again a week later if it lasts), never in the agent's words. `watch = false` leaves an agent out
+- A check can be written for the report of a scheduled job: `{ job = "Weekly*", run = "..." }`
+- The file promised with `--expect` comes back: hail copies it from the server to `~/.hail/files/<thread>/`, and `hail`, `hail status`, `--json` (`file`) and the MCP tools say where it is
+- The page opens that file, and shows first the scheduled jobs that went wrong
+
+### Fixed
+
+- `hail send --help` started a background task, which failed. `--help` after any command or agent now prints the help and sends nothing
+- `hail send` without an agent, or to one that does not exist, is refused at once (exit 2 or 5), not by a task that fails a moment later
+
+### Security
+
+- A message that ends with the words hail adds for `--expect` is refused: the page would have taken it for a file you asked for
+
 ## 1.0.0 - 2026-12-25
 
 ### Added

@@ -94,6 +94,7 @@ def collect_jobs(agents: Iterable[Agent], show_all: bool) -> tuple[list[dict[str
                 k: job.get(k)
                 for k in ("id", "name", "state", "enabled", "schedule", "next_run", "last_run", "last_status")
             },
+            **{k: job[k] for k in ("clock", "running", "report") if k in job},  # only a feed that says it is judged
             "agent": agent.name,
         }
         for agent, data in results
@@ -121,20 +122,9 @@ def render_jobs(rows: list[dict[str, Any]], tz: tzinfo | None) -> str:
             f"    next: {feeds.format_when(feeds.parse_time(r.get('next_run')), tz)}"
             f"  · schedule: {clean(r.get('schedule') or '-')}  · last: {last}"
         )
+        if r.get("problem"):
+            lines.append(f"    !! {clean(r['problem'])}")
     return "\n".join(lines)
-
-
-def cmd_jobs(argv: list[str]) -> int:
-    opts = parse_options(argv)
-    tz = feeds.resolve_tz(opts.tz)
-    rows, errors = collect_jobs(feed_agents(opts.words[0] if opts.words else None), opts.show_all)
-    if opts.as_json:
-        print(json.dumps({"jobs": rows, "errors": errors}, ensure_ascii=False))
-    else:
-        print(render_jobs(rows, tz))
-    for err in errors:
-        print(f"hail: {err}", file=sys.stderr)
-    return 1 if errors else 0
 
 
 # --- inbox --------------------------------------------------------------------
@@ -219,17 +209,17 @@ def cmd_inbox(argv: list[str]) -> int:
     if words and words[0] == "clear":
         count, errors = clear(words[1] if len(words) > 1 else None, store)
         print(f"marked {count} item(s) as read")
-        return _report(errors)
+        return report(errors)
     tz = feeds.resolve_tz(opts.tz)
     rows, errors = collect_inbox(feed_agents(words[0] if words else None), store, opts.show_all)
     if opts.as_json:
         print(json.dumps({"items": rows, "errors": errors}, ensure_ascii=False))
     else:
         print(render_inbox(rows, tz))
-    return _report(errors)
+    return report(errors)
 
 
-def _report(errors: list[str]) -> int:
+def report(errors: list[str]) -> int:
     for err in errors:
         print(f"hail: {err}", file=sys.stderr)
     return 1 if errors else 0

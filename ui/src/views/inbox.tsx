@@ -1,19 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, said } from "../api.ts";
-import { ago, when } from "../logic.ts";
-import type { Listed, Page, Plan, Report } from "../types.ts";
+import { ago, problem, when, wrongFirst } from "../logic.ts";
+import type { Asked, Page, Plan, Report } from "../types.ts";
 
 const DOCS = "https://github.com/kerneldottoday/hail#jobs-and-inbox";
-type Asked<T> = { data?: Listed<T>; wrong?: string };
 
-export function Inbox({ page, now }: { page: Page; now: number }) {
+export function Inbox({ page, plans, now }: { page: Page; plans: Asked<Plan>; now: number }) {
   const [reports, setReports] = useState<Asked<Report>>({});
-  const [plans, setPlans] = useState<Asked<Plan>>({});
   const [open, setOpen] = useState<{ report: Report; text?: string; wrong?: string } | null>(null);
-  const load = () => {
-    api.inbox().then((data) => setReports({ data }), (e) => setReports({ wrong: said(e) }));
-    api.planned().then((data) => setPlans({ data }), (e) => setPlans({ wrong: said(e) }));
-  };
+  const load = () => { api.inbox().then((data) => setReports({ data }), (e) => setReports({ wrong: said(e) })); };
   useEffect(() => { if (page.feeds) load(); }, [page.feeds]);
   if (!page.feeds) return <Nothing />;
   const read = async (report: Report) => {
@@ -26,6 +21,7 @@ export function Inbox({ page, now }: { page: Page; now: number }) {
       setOpen({ report, wrong: said(e) });
     }
   };
+  const wrong = plans.data?.items.filter((p) => p.problem).length ?? 0;
   const unread = reports.data?.items.filter((r) => !r.seen).length ?? 0;
   return (
     <main class="plain" id="main">
@@ -33,7 +29,8 @@ export function Inbox({ page, now }: { page: Page; now: number }) {
       <p class="lead">What your agents delivered on their own, and what they have planned. Reading it wakes nobody up.</p>
       <div class="columns even">
         <div>
-          <section class="panel">
+          {wrong > 0 && <Planned key="planned" plans={plans} wrong={wrong} now={now} />}
+          <section key="delivered" class="panel">
             <h2>Delivered{unread > 0 && <b class="count">{unread} new</b>}</h2>
             <Trouble asked={reports} />
             {reports.data && !reports.data.items.length && <p class="soft">Nothing yet.</p>}
@@ -48,19 +45,7 @@ export function Inbox({ page, now }: { page: Page; now: number }) {
             </ul>
             {unread > 0 && <button class="link" onClick={() => { api.clear().then((data) => setReports({ data }), (e) => setReports({ wrong: said(e) })); }}>Mark all as read</button>}
           </section>
-          <section class="panel">
-            <h2>Planned</h2>
-            <Trouble asked={plans} />
-            {plans.data && !plans.data.items.length && <p class="soft">Nothing planned.</p>}
-            <ul class="mail">
-              {plans.data?.items.map((p) => (
-                <li key={`${p.agent}/${p.id}`} class={p.active ? "" : "off"}>
-                  <b>{p.name || p.id}</b><span class="soft">{p.agent} · {p.active ? (p.next ? `next ${when(p.next)}` : p.schedule) : "paused"}</span>
-                  <span class="line soft">{p.schedule}{p.last ? ` · last ${ago(p.last, now)}${p.last_status && `, ${p.last_status}`}` : ""}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {wrong === 0 && <Planned key="planned" plans={plans} wrong={0} now={now} />}
         </div>
         <section class="panel reading" aria-live="polite">
           {open ? (
@@ -73,6 +58,29 @@ export function Inbox({ page, now }: { page: Page; now: number }) {
         </section>
       </div>
     </main>
+  );
+}
+
+function Planned({ plans, wrong, now }: { plans: Asked<Plan>; wrong: number; now: number }) {
+  return (
+    <section class="panel">
+      <h2>Planned{wrong > 0 && <b class="count wrong">{wrong} went wrong</b>}</h2>
+      <Trouble asked={plans} />
+      {plans.data && !plans.data.items.length && <p class="soft">Nothing planned.</p>}
+      <ul class="mail">
+        {wrongFirst(plans.data?.items ?? []).map((p) => {
+          const { what, printed } = problem(p);
+          return (
+            <li key={`${p.agent}/${p.id}`} class={p.active ? "" : "off"}>
+              <b>{p.name || p.id}</b><span class="soft">{p.agent} · {p.active ? (p.next ? `${p.next < now ? "was due" : "next"} ${when(p.next)}` : p.schedule) : p.state || "paused"}</span>
+              <span class="line soft">{p.schedule}{p.last ? ` · last ${ago(p.last, now)}${p.last_status && `, ${p.last_status}`}` : ""}</span>
+              {what && <p class="wrong">{what}</p>}
+              {printed && <pre>{printed}</pre>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -6,7 +6,7 @@ import argparse
 import re
 import sys
 
-from . import __version__, access, agents_file, commands, doctor, export, guide, jobs_inbox, render
+from . import __version__, access, agents_file, commands, doctor, export, guide, jobs_inbox, render, watch
 from .config import Agent, ConfigError, config_path, load_agents
 from .errors import EXIT, HailError, UsageError
 from .page import launch
@@ -37,6 +37,7 @@ TEMPLATE = """\
 # [agents.hermes.checks]       # run on its machine once it has answered; a failing one fails the task
 # old-prices = { file = "prices*.md", run = '! grep -n "2025" "$HAIL_FILE"' }   # each time it must write such a file
 # tests = "cd ~/app && pytest -q"                                             # after every request in action mode
+# sources = { job = "Weekly*", run = 'grep -q "http" "$HAIL_FILE"' }           # the report of a job it runs on its own
 
 # [agents.openclaw]
 # preset = "openclaw"
@@ -113,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         "stop": commands.cmd_stop,
         "resume": lambda a: commands.cmd_stop(a, stopped=False),
         "telegram": commands.cmd_telegram,
-        "jobs": jobs_inbox.cmd_jobs,
+        "jobs": watch.cmd_jobs,
         "inbox": jobs_inbox.cmd_inbox,
         "prune": cmd_prune,
         "export": export.cmd_export,
@@ -121,12 +122,19 @@ def main(argv: list[str] | None = None) -> int:
         "open": lambda a: launch.cmd_open(a, TEMPLATE),
         "_task": commands.cmd_task,
         "_hook": commands.cmd_hook,
+        "_watch": commands.cmd_watch,
     }
+    if argv[0] in table and argv[0] != "add" and 2 <= len(argv) <= 3 and argv[-1] in commands.HELP:
+        print(usage())
+        return 0
     try:
         access.enforce_cli(argv, frozenset(table))
         if argv[0] in table:
             return table[argv[0]](argv[1:])
         return commands.cmd_ask(argv[0], argv[1:])
+    except commands.HelpAsked:
+        print(usage())
+        return 0
     except ConfigError as exc:
         print(f"hail: {exc}", file=sys.stderr)
         return EXIT["config"]
@@ -162,7 +170,7 @@ def usage() -> str:
         "  hail export <thread> [--to <folder>]  the thread as Markdown (stdout, or <folder>/<thread>.md)\n"
         "  hail stop|resume <thread>   block or reopen a thread\n"
         "  hail telegram test|watch    check the Telegram channel | take commands from it\n"
-        "  hail jobs [agent] [--all]   what agents have scheduled (UTC + local time)\n"
+        "  hail jobs [agent] [--all]   what agents have scheduled (UTC + local time), and what went wrong with it\n"
         "  hail inbox [agent] [--all]  what agents delivered since you last looked\n"
         "  hail inbox read <agent> <id> | clear [agent]\n"
         "  hail tui                    threads, replies and agents on one keyboard screen (extra: tui)\n"

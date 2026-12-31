@@ -30,7 +30,7 @@ from ..errors import HailError
 from ..hub import Request
 from ..policy import Policy
 from ..store import Store
-from . import agents, box, jobs
+from . import agents, box, files, jobs
 from .jobs import text_of
 
 WEB = Path(__file__).with_name("web")
@@ -94,12 +94,13 @@ class Site(ThreadingHTTPServer):
             "export": lambda b: {"text": jobs.as_markdown(self.store, text_of(b, "thread"))},
             "nearby": lambda _: agents.nearby(read_config()[0]),
             "inbox": lambda _: box.delivered(self.store),
-            "planned": lambda _: box.planned(),
+            "planned": lambda _: box.planned(self.store),
         }
         self.actions: dict[str, Callable[[Body], object]] = {
             "send": self.send,
             "again": lambda b: jobs.again(make_app(), text_of(b, "thread"), text_of(b, "ref")),
             "close": self.close_job,
+            "file": lambda b: files.read(self.store, read_config()[0], text_of(b, "thread")),
             "health": lambda b: agents.health(self.app(), text_of(b, "agent"), b.get("ask") is True),
             "look": lambda b: {"found": agents.look(read_config()[0], text_of(b, "host"))},
             "add": self.add,

@@ -29,6 +29,7 @@ hail send hermes --ref prices-today --expect '~/reports/prices.md' "Compare toda
 | the background worker is killed | `uncertain` at the next look, not "working" for hours |
 | the connection drops while the agent works | `uncertain`, with the output so far |
 | you send the same job again with the same `--ref` | the same task, not a second run (a `failed` one may be retried) |
+| a job an agent runs on its own schedule stops running, while its status still reads "ok" | late since when, in `hail jobs`, on the page and in Claude Code (with the plugin) |
 | you close Claude Code before the end | the job goes on, and the next session in that folder is told (with the plugin) |
 
 The first two, in a plain terminal ([how it is recorded](https://github.com/kerneldottoday/hail/blob/main/docs/demo/proof.tape)):
@@ -43,7 +44,7 @@ Handing a job to another agent is easy. Knowing how it ended is not. hail was sh
 
 So hail does three things:
 
-- **It brings the result back.** A long job runs in the background, and with the plugin Claude Code is told when it ends, even if you closed the session in between.
+- **It brings the result back.** A long job runs in the background, and with the plugin Claude Code is told when it ends, even if you closed the session in between. The file the agent wrote on its server comes back too, as a copy you can open.
 - **It checks, instead of taking the agent's word.** With `--expect`, the file must exist on the agent's machine, have content and date from this request. What is in it is yours to judge, and a mistake you found once can become a check that hail runs every time.
 - **It says when it does not know.** `uncertain` means "look before you send it again", and sending it again with the same `--ref` does not start it a second time.
 
@@ -74,9 +75,9 @@ hail is the small option: agents you already run, on this machine or any machine
 
 Type `hail`. The page opens in your browser and lives as long as the terminal it was started from; jobs already sent go on without it.
 
-- **Jobs.** Choose an agent, write the job, and name the file it must write if there is one. You can close everything: the answer will be there the next time you type `hail`. A failed job gives its reason. An uncertain one asks you to look before it is sent again.
+- **Jobs.** Choose an agent, write the job, and name the file it must write if there is one. You can close everything: the answer will be there the next time you type `hail`. When it wrote a file, *Open* shows what it says. A failed job gives its reason. An uncertain one asks you to look before it is sent again.
 - **Agents.** Add those hail finds on this computer or on a server you reach over SSH, or any command that reads a message. Each card says whether the agent answers, what it may do in advice mode and how often it was called today. *Test* sends one short, real message.
-- **Inbox.** What agents that work on a schedule have delivered, and what they have planned.
+- **Inbox.** What agents that work on a schedule have delivered, and what they have planned. A number next to *Inbox* counts the scheduled jobs that [went wrong](#what-went-wrong).
 
 `hail open --port 8800 --no-browser` chooses the port and leaves the browser alone. On a server, run `hail` over SSH: it prints the `ssh -L` line that brings its page to your computer.
 
@@ -115,7 +116,7 @@ Paste this into Claude Code:
 
 > Install hail from https://github.com/kerneldottoday/hail following its INSTALL.md, then help me add my agents.
 
-Or install it as a plugin. It teaches Claude when and how to use hail, and it brings results back: Claude sends a long job with `hail send`, carries on or stops, and is woken when the job has ended. If you close the session first, the next one you open in that folder is told. It needs the `hail` command on your PATH:
+Or install it as a plugin. It teaches Claude when and how to use hail, and it brings results back: Claude sends a long job with `hail send`, carries on or stops, and is woken when the job has ended. If you close the session first, the next one you open in that folder is told. When a session starts, it also learns which [scheduled jobs went wrong](#what-went-wrong). It needs the `hail` command on your PATH:
 
 ```
 /plugin marketplace add kerneldottoday/hail
@@ -238,7 +239,7 @@ hail log [-n N] [--grep X] recent messages between agents
 hail threads | thread <id> list threads | show one thread
 hail stop | resume <id>    block or reopen a thread
 hail telegram test | watch check the Telegram channel | take commands from it
-hail jobs [agent] [--all]  what agents have scheduled (next run in UTC + local time)
+hail jobs [agent] [--all]  what agents have scheduled (next run in UTC + local time), and what went wrong with it
 hail inbox [agent] [--all] what agents delivered since you last looked
 hail inbox read <agent> <id> | clear [agent]
 hail prune --days N        delete journal entries older than N days
@@ -254,7 +255,7 @@ hail mcp                   MCP server over stdio
 
 ### For scripts and agents: `--json` and exit codes
 
-`--json` works on `list`, `doctor`, ask, `send`, `status`, `council`, `log`, `threads`, `thread`, `jobs` and `inbox`. One object per line (lists oldest first), snake_case fields, times in UTC (`2026-11-02T14:05:00Z`), fields that do not apply are left out. An ask returns `{"agent", "reply", "ok", "thread", "hop"}`. When a command fails, stdout stays empty and stderr says why, except for exit 4 and a file hail could not check: the agent did answer, so its reply is printed, with `"ok": false`.
+`--json` works on `list`, `doctor`, ask, `send`, `status`, `council`, `log`, `threads`, `thread`, `jobs` and `inbox`. One object per line (lists oldest first), snake_case fields, times in UTC (`2026-11-02T14:05:00Z`), fields that do not apply are left out. An ask returns `{"agent", "reply", "ok", "thread", "hop"}`, plus `file` when a copy of the promised file came back (`file_problem` when it could not be copied). When a command fails, stdout stays empty and stderr says why, except for exit 4 and a file hail could not check: the agent did answer, so its reply is printed, with `"ok": false`.
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -274,6 +275,8 @@ hail mcp                   MCP server over stdio
 
 **`--expect FILE` checks the work, not the answer.** Once the agent has answered, hail looks for the file on the agent's machine (over SSH for a remote one): it must exist, have content and date from this request. Otherwise the task is `failed` (exit 4) and the answer is kept; if hail could not look, it is `uncertain` (exit 75). Action mode only, not with `forced_command`. An agent allowed to ask for actions can use it too, and so learn whether a given file exists for your account. For a remote agent give a full path, in quotes: `--expect '~/reports/today.md'`.
 
+**The file comes back.** Once it is there, hail copies it from the server to `~/.hail/files/<thread>/`, and `hail`, `hail status`, `--json` (`file`), the MCP tools and the page say where. The page never shows a file that was written before or after that job. The copy is made even when one of your checks refuses the file: that is when you want to read it. It is readable by you only on Linux and macOS, at most 20 MB, and hail never runs it. A copy that does not work never fails the job, hail only says why. Asked again in the same thread, the same file replaces the earlier copy.
+
 ### Checks: a mistake found once is looked for every time
 
 `--expect` proves that a file was written, not that its content is right. When you find a mistake in a result, write the command that would have caught it in the agents file, once. hail then runs it after every task of that kind, and nobody has to remember it:
@@ -290,9 +293,11 @@ old-term = { file = "officials*.md", run = '! grep -n "2020-2026" "$HAIL_FILE"' 
 mayor = { file = "officials*.md", run = 'grep -q "Jane Doe" "$HAIL_FILE" || { echo "the new mayor is missing"; exit 1; }' }
 # after every request in action mode, with or without a file
 tests = "cd ~/app && pytest -q"
+# the report of a job hermes runs on its own schedule (see "What went wrong")
+sources = { job = "Weekly*", run = 'grep -q "http" "$HAIL_FILE"' }
 ```
 
-- **Which tasks.** `file` is matched against the name of the `--expect` file (`*` and `?` work, case and folder do not count). A check without `file` runs after every request to that agent in action mode, even a short question, so keep those quick. Nothing is checked in advice mode. A request sent without `--expect` promises no file, so the `file` checks do not apply to it.
+- **Which tasks.** `file` is matched against the name of the `--expect` file (`*` and `?` work, case and folder do not count). A check without `file` runs after every request to that agent in action mode, even a short question, so keep those quick. Nothing is checked in advice mode. A request sent without `--expect` promises no file, so the `file` checks do not apply to it. `job` is matched against the name of a scheduled job: such a check never runs after a request.
 - **The verdict is the exit code.** 0 passes. Anything else fails the task (exit 4): the answer is kept, and the end of what the check printed is the reason, so let it print one. A check that is not found, cannot start, takes too long or loses its connection proves nothing: the task is `uncertain` (exit 75). On Windows, `cmd.exe` answers 1 for a command that does not exist, so there it counts as a failure. All the failures are told at once.
 - **Where.** On the agent's machine, as the user hail connects with: from the home folder over SSH, from the current folder for a local agent. `$HAIL_FILE` is the file (keep the quotes; `%HAIL_FILE%` for a local agent on Windows, where `cmd.exe` runs the check: write it in its syntax, it has no `!`). One line each; put a longer one in a script.
 - **Who decides.** Only you, in the agents file. No option and no MCP argument adds, names or skips a check, and hail never shows the commands to an agent that calls it. This is not a sandbox: on its own machine, an agent that wants to cheat can change the scripts a check calls.
@@ -371,6 +376,19 @@ host = "my-vps"
 mailbox = "~/shared/from-agents/hermes"   # on the agent's machine
 ```
 
+### What went wrong
+
+A scheduler can stop and still show "ok", because that is how the last run ended. So `hail jobs` looks for itself, and says so under a job that:
+
+- should have started more than an hour ago and has not;
+- failed the last time it ran, or in the last 7 days for a job that had a single run to do;
+- says its last run went well, but whose report is missing or empty (a Hermes job that chose to stay silent is not one of them);
+- wrote a report that fails one of your [checks](#checks-a-mistake-found-once-is-looked-for-every-time) with `job = "name*"`. Each report is checked once. The checks run when you look (`hail jobs`, the page) or when a session starts, never because an agent asked: an agent that calls `hail jobs` reads what is already known.
+
+The page shows the same thing. With the Claude Code plugin nobody has to look: when a session starts, at most once an hour, Claude is told about each new trouble once (again a week later if it lasts), by the id of the job and never in the agent's words. An agent out of reach at every look for more than 12 hours is told too. It costs no tokens until there is something to say. `watch = false` in an agent's entry leaves it out of what Claude is told; `hail jobs` still says it.
+
+hail only knows what the scheduler and your checks can show: a report that is there, recent and wrong looks fine until one of your checks says otherwise.
+
 `hail inbox clear` remembers the newest report it cleared, so older reports that an agent's cleanup lets back into the list never come back as new.
 
 Any other agent can join with a `feed_command`: a read-only program that receives `HAIL_FEED_ARGS` (`["jobs"]`, `["inbox"]` or `["read", "<id>"]`) and prints JSON:
@@ -381,6 +399,8 @@ preset = "command"
 command = "mybot --stdin"
 feed_command = "mybot-feed"   # prints [{"id", "name", "schedule", "next_run", ...}] or [{"id", "created", "preview"}]
 ```
+
+To know what went wrong, hail reads these fields of a job, and judges only what it is given: `next_run`, `last_run` and `clock` (the time on that machine), as ISO 8601 with an offset; `last_status`; `running` (true while it works); `enabled`; and `report`, the newest one: either `null` when there is none, or `{"id", "path", "at", "size", "silent"}` (`at`: when it was written; `silent`: the run chose to say nothing). Without `report`, hail never says that one is missing.
 
 ### Telegram channel
 
@@ -413,7 +433,7 @@ Every ask, reply, error, uncertain outcome and refusal goes to `~/.hail/hail.db`
 retention_days = 90
 ```
 
-Pruning deletes old messages, empty threads and finished background tasks; a task that is still running is never touched. A background task whose worker died (reboot, kill) is marked `uncertain` (`failed` if it never started) after six hours instead of blocking new ones.
+Pruning deletes old messages, empty threads and finished background tasks; a task that is still running is never touched. The files that came back stay in `~/.hail/files`: they are your results, delete them when you like. A background task whose worker died (reboot, kill) is marked `uncertain` (`failed` if it never started) after six hours instead of blocking new ones.
 
 ## How it works
 
@@ -427,7 +447,7 @@ On the server the agent runs under `timeout` (coreutils) with the same limit, so
 
 - **Replies are data, not instructions.** Another model wrote them. The MCP tool labels every reply as untrusted, and you should verify facts and open cited URLs yourself: agents do invent sources.
 - **hail_ask is a prompt-injection path.** If an MCP client can call `hail_ask` and the target agent has tools (shell, email, files), whatever text reaches the client can end up as a request to that agent. Only configure agents whose permissions you are comfortable exposing, and prefer read-only agents.
-- hail stores every message in `~/.hail/hail.db` on the machine that makes the call (secrets masked by pattern, which is a safety net). hail creates it owner-only (`700`, file `600`) and tightens it on every start; prune it, or delete it to forget. It posts to a chat only if you configure `[telegram]` (secrets are redacted with patterns, which is a safety net, not a guarantee). OpenClaw runs without `--deliver`.
+- hail stores every message in `~/.hail/hail.db` on the machine that makes the call (secrets masked by pattern, which is a safety net). hail creates it owner-only (`700`, file `600`) and tightens it on every start; prune it, or delete it to forget. The files agents wrote for you are copied to `~/.hail/files`, as they are: nothing is masked in them. It posts to a chat only if you configure `[telegram]` (secrets are redacted with patterns, which is a safety net, not a guarantee). OpenClaw runs without `--deliver`.
 - **`[policy] cli_access`** decides what an agent that runs hail may do: `all` (default), `read` (list, doctor, log, threads, thread, status, jobs, inbox; no `doctor --ask`, ask, send, council, stop, resume, prune, add, init, telegram, and no `inbox read` or `clear`, which mark items as read) or `none` (only `hail help`). A refusal exits 7. It applies to calls from an agent (`HAIL_SELF` set, or any MCP caller), never to you, and guards hail's own commands only: a program running as you can still read `~/.hail` and the agents file, unset `HAIL_SELF`, or point `HAIL_CONFIG` at a file of its own. `hail mcp` itself always starts (each tool is checked), and a background task allowed when it was sent still runs. For an agent, an invalid agents file now stops every command but `help` (exit 3).
 - **Advice mode is enforced only where the agent has a read-only switch**: Claude Code (`--permission-mode plan`), Codex (`--sandbox read-only`), Hermes (read-only toolsets), OpenClaw with `advice_agent_id`, `command` agents with `advice_command`, and Ollama (no tools). Elsewhere (`agy`, Gemini, OpenCode, goose, OpenClaw or `command` without a read-only variant) it is an instruction in the header, not a sandbox. Set `strict_advice = true` under `[policy]` so agents can only consult agents that enforce it; you can still ask any of them yourself. hail checks that `advice_agent_id` and `advice_command` differ from the full agent, not that they are really read-only: that part is yours. Strict mode applies to calls hail sees as coming from an agent (`HAIL_SELF` set, or an MCP caller); an agent that runs `hail` in a shell where `HAIL_SELF` was removed counts as you.
 - Identity: an agent is *verified* when hail exported `HAIL_SELF` to it (or declared it in its MCP config). An MCP caller that only *claims* a name with `from` may ask for advice, never for an action, unless the journal shows it was really asked something in that thread; an unidentified MCP caller is `unknown-agent`, never you. `/ask` from Telegram (allowed users only) runs as you, in action mode.
