@@ -2,7 +2,7 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); since 1.0, the commands, `--json` fields, exit codes and settings documented in the README only change in a way that breaks yours with a new major version.
 
-## 1.1.0 - unreleased
+## 1.1.0 - 2027-01-01
 
 ### Added
 
