@@ -2,6 +2,12 @@
 
 All notable changes to hail. Versions follow [semantic versioning](https://semver.org); since 1.0, the commands, `--json` fields, exit codes and settings documented in the README only change in a way that breaks yours with a new major version.
 
+## Unreleased
+
+### Fixed
+
+- On a phone, the page cut the name of a scheduled job in the middle of a word, down to one letter per line
+
 ## 1.1.0 - 2027-01-01
 
 ### Added

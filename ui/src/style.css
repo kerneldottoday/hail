@@ -197,12 +197,14 @@ details.panel { display: block; }
 .fields label { display: grid; gap: .2rem; font-size: .92rem; }
 .fields .button, .rows .button { justify-self: start; }
 .mail li { border-top: 1px solid var(--line); }
-.mail li > button, .mail li:not(:has(button)) { display: grid; width: 100%; text-align: left; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: .6rem .4rem; }
-.mail b { font-weight: 400; overflow-wrap: anywhere; }
+/* The name, then who and when: on the same line if both fit, never one letter under the other. */
+.mail li > button, .mail li:not(:has(button)) { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; text-align: left; gap: 0 1rem; padding: .6rem .4rem; }
+.mail b { font-weight: 400; flex: 0 1 auto; max-width: 100%; overflow-wrap: break-word; }
 .mail .unread b { font-weight: 500; }
 .mail .unread b::before { content: ""; display: inline-block; width: .6rem; height: .6rem; background: #8ba68d; border: 1px solid var(--line); margin-right: .5rem; }
-.mail .line { grid-column: 1 / 3; font-size: .9rem; color: var(--soft); }
-.mail .wrong, .mail pre { grid-column: 1 / 3; font-size: .9rem; }
+.mail .line, .mail .wrong, .mail pre { width: 0; min-width: 100%; } /* a line of its own, that never widens the list */
+.mail .line { font-size: .9rem; color: var(--soft); }
+.mail .wrong, .mail pre { font-size: .9rem; }
 .mail pre { font-size: .8rem; max-height: 9.5rem; overflow: auto; border-left: var(--rule) solid var(--wrong); padding-left: .7rem; margin: .2rem 0 .3rem; }
 .mail [aria-pressed="true"], .mail button:hover { background: color-mix(in srgb, var(--ink) 10%, var(--sheet)); }
 .mail .off b { color: var(--soft); }
